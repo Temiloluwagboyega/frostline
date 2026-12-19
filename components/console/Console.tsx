@@ -116,6 +116,17 @@ function ConsoleInner({ user }: { user: PublicUser }) {
     if (soundRef.current && fresh.some((i) => i.priority === "critical" || i.priority === "high")) beep();
   }, [inc.data]);
 
+  // Arriving from weather ops with ?near=lat,lng: centre the map on that asset.
+  useEffect(() => {
+    const near = new URLSearchParams(window.location.search).get("near");
+    const [lat, lng] = (near ?? "").split(",").map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && near) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFlyTo({ lat, lng, zoom: 15, key: Date.now() });
+      setTab("map");
+    }
+  }, []);
+
   const selected = incidents.find((i) => i.id === selectedId) ?? null;
 
   const select = (id: string) => {

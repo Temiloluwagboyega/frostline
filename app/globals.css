@@ -144,3 +144,63 @@ body {
 /* Wide buttons keep the SOS colour but not the expanding ring. */
 .sos.sos-flat::after { display: none; }
 .sos.sos-flat { box-shadow: 0 12px 30px -12px rgba(217, 68, 10, 0.6), inset 0 -4px 10px rgba(120, 30, 0, 0.25); }
+
+/* ---------- Motion: crisp, quiet, purposeful ---------- */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Every pressable thing answers the press. */
+button,
+a.rounded-full,
+[role="button"] {
+  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+}
+button:not(:disabled):active,
+a.rounded-full:active {
+  transform: scale(0.97);
+}
+
+/* Menus and popovers grow from their trigger. */
+[role="menu"] {
+  transform-origin: top right;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+/* Status banners slide down from where they live. */
+[role="status"] {
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Disclosure content eases in instead of popping. */
+details[open] > :not(summary) {
+  animation: reveal 200ms var(--ease-out);
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* Hover-only flourishes stay off touch screens. */
+@media (hover: none) {
+  .group:hover .group-hover\:translate-x-0\.5 { transform: none; }
+}
+
+::selection {
+  background: var(--color-ice);
+  color: var(--color-ink);
+}
+
+/* Big Shoulders numerals look best slightly tracked at small sizes. */
+.display.text-sm, .display.text-xs { letter-spacing: 0.02em; }

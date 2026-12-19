@@ -30,7 +30,7 @@ export default function MapPage() {
   const { data: vol } = usePoll<{ volunteers: Volunteer[] }>("/api/volunteers", 15000);
   const { data: pl } = usePoll<{ places: Place[] }>(`/api/places?lat=${area.lat.toFixed(2)}&lng=${area.lng.toFixed(2)}`, 0);
 
-  const [layers, setLayers] = useState<Record<LayerKey, boolean>>({ incidents: true, hazards: true, shelters: true, places: true, volunteers: false, radar: true });
+  const [layers, setLayers] = useState<Record<LayerKey, boolean>>({ incidents: true, hazards: true, shelters: true, places: false, volunteers: false, radar: true });
   const [showLayers, setShowLayers] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const fly = { lat: area.lat, lng: area.lng, zoom: 12, key: area.lat * 1000 + area.lng };
@@ -159,7 +159,7 @@ export default function MapPage() {
 
         {/* Selected incident (public view: no names or phone numbers) */}
         {sel && !reporting && (
-          <div className="absolute bottom-24 left-3 right-3 z-[1000] rounded-[var(--radius-panel)] bg-white p-4 shadow-xl md:bottom-28 md:left-auto md:right-3 md:w-96">
+          <div className="absolute bottom-28 left-3 right-3 z-[1000] rounded-[var(--radius-panel)] bg-white p-4 shadow-xl md:bottom-28 md:left-auto md:right-3 md:w-96">
             <button onClick={() => setSelected(null)} className="absolute right-3 top-3 text-slate" aria-label="Close">
               <X className="h-5 w-5" />
             </button>
@@ -183,7 +183,7 @@ export default function MapPage() {
 
         {/* Hazard reporting sheet */}
         {reporting && (
-          <div className="absolute bottom-24 left-3 right-3 z-[1000] rounded-[var(--radius-panel)] bg-white p-4 shadow-xl md:bottom-28 md:left-auto md:right-3 md:w-96">
+          <div className="absolute bottom-28 left-3 right-3 z-[1000] rounded-[var(--radius-panel)] bg-white p-4 shadow-xl md:bottom-28 md:left-auto md:right-3 md:w-96">
             <div className="flex items-center justify-between">
               <p className="font-bold">Report a road hazard</p>
               <button onClick={() => { setReporting(false); setPick(null); }} aria-label="Cancel" className="text-slate"><X className="h-5 w-5" /></button>
@@ -216,7 +216,7 @@ export default function MapPage() {
 
         {/* Radar timeline, like a weather desk */}
         {layers.radar && radar.frames.length > 0 && (
-          <div className="absolute bottom-3 left-3 right-16 z-[1000] flex items-center gap-3 rounded-[var(--radius-panel)] bg-ink/95 px-3 py-2 text-white shadow-xl md:right-16 md:max-w-xl">
+          <div className="absolute bottom-9 left-3 right-16 z-[1000] flex items-center gap-3 rounded-[var(--radius-panel)] bg-ink/95 md:bottom-3 px-3 py-2 text-white shadow-xl md:right-16 md:max-w-xl">
             <button onClick={() => setPlaying((p) => !p)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ink" aria-label={playing ? "Pause radar" : "Play radar"}>
               {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </button>

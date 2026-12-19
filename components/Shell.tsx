@@ -127,11 +127,9 @@ function Account() {
               <ShieldCheck className="h-4 w-4" /> Open console
             </Link>
           )}
-          {user.role === "volunteer" && (
-            <Link role="menuitem" href="/volunteer" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold hover:bg-snow">
-              <UserRound className="h-4 w-4" /> My volunteer board
-            </Link>
-          )}
+          <Link role="menuitem" href="/volunteer" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold hover:bg-snow">
+            <UserRound className="h-4 w-4" /> {user.role === "volunteer" ? "My volunteer board" : "Volunteer"}
+          </Link>
           <button
             role="menuitem"
             onClick={async () => { setOpen(false); await signOut(); }}

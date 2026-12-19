@@ -4,6 +4,8 @@
 
 Built for Hackstead: Winterfest, whose theme is Winter Emergency Services.
 
+**Live:** https://frostline-blue.vercel.app
+
 ## The problem
 
 When a blizzard or extreme cold hits, help requests arrive faster than responders can sort them. Information is scattered across weather sites, social media and phone lines. People who need a warm room, a lift or a delivery of insulin end up in the same queue as someone with hypothermia.
@@ -29,8 +31,35 @@ One request, start to finish:
 | **Volunteers** | Sign up with your skills (4x4, first aid, spare room, generator…). See nearby non-critical requests ranked by how well you match, take one, and update progress. |
 | **Prepare** | Personalised home, car, medicine, pet and kids kits, a readiness score, a wind-chill and frostbite calculator, offline safety guides, and a printable family plan. |
 | **Weather** | Live conditions and a 5-day forecast. Official US National Weather Service alerts, plus warnings Frostline raises from the forecast everywhere else. |
+| **Weather operations** | For responders: every warm place, hospital and fire station rated hour by hour for the next 24 hours (ice accretion, wind chill, wind, gusts, snow, visibility, rain), ranked by risk. Radar playback and an incident heat layer. |
+| **Accounts and roles** | Residents, volunteers, responders and dispatchers each see different things, and the server enforces it (see below). |
 | **Storm drill** | One switch simulates a clearly labelled blizzard, so responders can rehearse and the app can be demoed on a calm day. |
 | **Installable PWA** | Add to the home screen. Guides, checklists and SOS keep working offline. |
+
+## Who sees what
+
+The rules live on the server (`lib/visibility.ts` and the API routes), not just in the page.
+
+| Role | How you join | What you see and can do |
+| --- | --- | --- |
+| Anyone | No account needed | Ask for help, the public map with names, phone numbers and messages removed and locations blurred to about 100 m |
+| Reporter | The phone that sent the request (a private token) | Their own request in full, chat with the crew, cancel it |
+| Resident | Sign up | The same, across devices |
+| Volunteer | Sign up with skills and location | Nearby non-critical requests; the exact location, name and chat only after taking one; can't take critical calls |
+| Responder | Sign up with an agency access code and unit | The console with full details, filtered to their service's call types by default; assign themselves, update status, send volunteers |
+| Dispatcher | Agency dispatch code | Everything, plus resetting the demo |
+
+### Demo accounts
+
+The sign-in page has one-click buttons for each role. To sign in by hand, use any of these emails with the password `frostline-demo`:
+- dispatch@frostline.demo
+- medic12@frostline.demo
+- engine4@frostline.demo
+- utility3@frostline.demo
+- jo@frostline.demo
+- sam@frostline.demo
+
+Demo agency codes for sign-up: `BUFFALO-EMS`, `BUFFALO-FIRE`, `BUFFALO-POLICE`, `BUFFALO-UTILITY`, `BUFFALO-ROADS`, `BUFFALO-DISPATCH`.
 
 ## How it's built
 
@@ -38,6 +67,8 @@ One request, start to finish:
 - **Leaflet** maps with Esri Canvas basemaps.
 - **Open-Meteo** for the forecast, **US National Weather Service** for official alerts, **RainViewer** for radar, **OpenStreetMap** (Nominatim and Overpass) for place names and emergency services.
 - **Storage:** in memory by default; set the Upstash Redis variables in `.env.example` so all devices share live data.
+- **Auth:** scrypt password hashing and HMAC-signed, httpOnly session cookies (`lib/auth.ts`). Set `AUTH_SECRET` in production.
+- **Type:** Big Shoulders, drawn for Chicago's civic signage, for readings and headings; Public Sans, from the US Web Design System, for text.
 - **Offline:** a service worker plus a local queue for SOS requests.
 
 ### Code map
