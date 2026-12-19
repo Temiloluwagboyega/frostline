@@ -7,6 +7,7 @@ import { INCIDENT_TYPES, SKILLS, VULNERABILITIES } from "@/lib/catalog";
 import { api, timeAgo, useNow, usePoll } from "@/lib/client";
 import { sendAlert, useOnChange } from "@/lib/notify";
 import { AlertsButton } from "@/components/AlertsButton";
+import { HostOfferCard, HostRequests } from "./Hosting";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
 import { distanceKm, formatKm } from "@/lib/cold";
@@ -148,6 +149,8 @@ function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => v
           </section>
         )}
 
+        <HostRequests me={me} incidents={data?.incidents ?? []} now={now} onChanged={refresh} />
+
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="wide text-xl font-bold">Requests you can help with</h2>
           <span className="flex items-center gap-3 text-sm text-slate">
@@ -218,6 +221,8 @@ function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => v
             Sign out
           </button>
         </Panel>
+
+        <HostOfferCard me={me} setMe={setMe} />
 
         <section className="rounded-[var(--radius-panel)] bg-ink p-4 text-white">
           <h3 className="flex items-center gap-2 font-bold">

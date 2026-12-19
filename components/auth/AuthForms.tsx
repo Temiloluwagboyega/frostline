@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check, Crosshair, HeartHandshake, House, KeyRound, ShieldCheck, Siren } from "lucide-react";
+import { BedDouble, Check, Crosshair, HeartHandshake, House, KeyRound, ShieldCheck, Siren } from "lucide-react";
 import { SKILLS } from "@/lib/catalog";
 import { api, getPosition, useArea } from "@/lib/client";
 import { useSession } from "@/lib/session";
@@ -27,6 +27,7 @@ const DEMOS: { as: string; title: string; who: string; sees: string; icon: typeo
   { as: "fire", title: "Fire crew", who: "Engine 4, Buffalo Fire", sees: "CO alarms, stranded vehicles, flooding", icon: Siren },
   { as: "utility", title: "Utility crew", who: "Utility crew 3", sees: "Power outages and downed lines", icon: Siren },
   { as: "volunteer", title: "Volunteer", who: "Jo, 4x4 and first aid", sees: "Nearby non-critical jobs; names only after taking one", icon: HeartHandshake },
+  { as: "host", title: "Host", who: "Aisha, spare warm room", sees: "Offers a room; gets asked to take someone in, accepts or declines", icon: BedDouble },
   { as: "resident", title: "Resident", who: "Sam", sees: "Their own requests and the public map", icon: House },
 ];
 

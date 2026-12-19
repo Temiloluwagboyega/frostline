@@ -18,7 +18,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/incidents/[id]">
  *  { action: "status", status, note? }   staff: any; assigned volunteer: en_route/on_scene/resolved; reporter: cancelled
  *  { action: "assign", etaMinutes?, kind?, name?, unit?, userId? }
  *        responder: assigns their own unit; dispatcher: anyone (incl. a volunteer); volunteer: themselves, non-critical only
- *  { action: "message", text }           staff, the assigned volunteer, or the reporter
+ *  { action: "message", text }           staff, the assigned volunteer, the accepted host, or the reporter
+ *  { action: "place", volunteerId, note? }  staff: offer a host home to this person
+ *  { action: "placement", decision }       the host: "accept" | "decline"; staff: "end"
  */
 export async function PATCH(req: Request, ctx: RouteContext<"/api/incidents/[id]">) {
   const { id } = await ctx.params;
@@ -34,6 +36,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/incidents/[id]
     const isReporter = (!!token && token === inc.reporterToken) || (!!user && inc.reporterUserId === user.id);
     const isAssignedVolunteer = !!user && user.role === "volunteer" && inc.assignee?.userId === user.id;
     const staff = isStaff(user);
+    const isHost = !!user && inc.placement?.hostUserId === user.id;
     const actor = user ? (staff ? user.unit ?? user.name : user.name) : inc.name ?? "Reporter";
 
     if (action === "status") {
@@ -81,10 +84,47 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/incidents/[id]
       let from: Message["from"];
       let name: string | undefined;
       if (staff) { from = "responder"; name = user!.unit ?? user!.name; }
-      else if (isAssignedVolunteer) { from = "volunteer"; name = user!.name; }
+      else if (isAssignedVolunteer || (isHost && inc.placement?.status === "accepted")) { from = "volunteer"; name = user!.name; }
       else if (isReporter) { from = "reporter"; name = inc.name; }
       else return { error: "Only the reporter and the crew on this request can send messages.", code: 403 } as const;
       inc.messages.push({ at: now, from, name, text });
+    } else if (action === "place") {
+      if (!staff) return { error: "Only responders and dispatchers can place someone with a host.", code: 403 } as const;
+      const v = db.volunteers.find((x) => x.id === str(b.volunteerId));
+      if (!v?.host?.active) return { error: "That host isn't offering a room right now.", code: 404 } as const;
+      if (v.host.bedsFree < Math.max(1, inc.people)) return { error: `That host has ${v.host.bedsFree} free ${v.host.bedsFree === 1 ? "bed" : "beds"}; this request needs ${inc.people}.`, code: 409 } as const;
+      if (inc.placement && ["offered", "accepted"].includes(inc.placement.status))
+        return { error: `Already ${inc.placement.status === "offered" ? "waiting on" : "placed with"} ${inc.placement.hostName}.`, code: 409 } as const;
+      inc.placement = { volunteerId: v.id, hostUserId: v.userId, hostName: v.name, status: "offered", offeredBy: actor, at: now, note: str(b.note, 200) || undefined };
+      inc.timeline.push({ at: now, status: inc.status, note: `Asked ${v.name} to host ${inc.people} ${inc.people === 1 ? "person" : "people"}`, by: actor });
+    } else if (action === "placement") {
+      const p = inc.placement;
+      const decision = str(b.decision);
+      if (!p) return { error: "No host has been asked yet.", code: 404 } as const;
+      const v = db.volunteers.find((x) => x.id === p.volunteerId);
+      if (decision === "end") {
+        if (!staff && !isHost) return { error: "Only the host or a responder can end a stay.", code: 403 } as const;
+        if (p.status === "accepted" && v?.host) v.host.bedsFree = Math.min(v.host.beds, v.host.bedsFree + Math.max(1, inc.people));
+        p.status = "ended";
+        inc.timeline.push({ at: now, status: inc.status, note: `Stay with ${p.hostName} ended`, by: actor });
+      } else {
+        if (!isHost) return { error: "Only the host can answer this.", code: 403 } as const;
+        if (p.status !== "offered") return { error: `This was already ${p.status}.`, code: 409 } as const;
+        if (decision === "accept") {
+          if (!v?.host || v.host.bedsFree < Math.max(1, inc.people)) return { error: "You don't have enough free beds listed. Update your offer first.", code: 409 } as const;
+          v.host.bedsFree -= Math.max(1, inc.people);
+          p.status = "accepted";
+          p.address = v.host.address;
+          p.lat = v.lat;
+          p.lng = v.lng;
+          inc.timeline.push({ at: now, status: inc.status, note: `${v.name} accepted: a warm room is ready`, by: v.name });
+          inc.messages.push({ at: now, from: "volunteer", name: v.name, text: `Hi, I'm ${v.name.split(" ")[0]}. You're welcome to stay with us${v.host.address ? ` at ${v.host.address}` : ""}. Message me here when you're on your way.` });
+        } else if (decision === "decline") {
+          p.status = "declined";
+          inc.timeline.push({ at: now, status: inc.status, note: `${v?.name ?? "The host"} can't host right now`, by: v?.name ?? "Host" });
+        } else return { error: "Answer accept or decline.", code: 400 } as const;
+      }
+      p.at = now;
     } else {
       return { error: "Unknown action.", code: 400 } as const;
     }

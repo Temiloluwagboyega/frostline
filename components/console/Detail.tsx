@@ -8,6 +8,7 @@ import { distanceKm, formatKm } from "@/lib/cold";
 import type { Incident, Status, Volunteer } from "@/lib/types";
 import { PriorityBadge, Spinner, StatusPill } from "@/components/ui";
 import { isOpen, type Unit } from "./shared";
+import { HOSTABLE, HostPlacement } from "./HostPlacement";
 
 export function Detail({
   incident: i,
@@ -248,6 +249,8 @@ export function Detail({
             ) : (
               <p className="mt-4 text-[11px] text-slate">Needs trained responders. Not offered to volunteers.</p>
             )}
+
+            {(HOSTABLE.has(i.type) || i.placement) && <HostPlacement incident={i} volunteers={volunteers} now={now} onChanged={onChanged} />}
 
             {error && (
               <p role="alert" className="mt-3 text-xs text-amber">

@@ -33,6 +33,7 @@ One request, start to finish:
 | **Weather** | Live conditions and a 5-day forecast. Official US National Weather Service alerts, plus warnings Frostline raises from the forecast everywhere else. |
 | **Weather operations** | For responders: every warm place, hospital and fire station rated hour by hour for the next 24 hours (ice accretion, wind chill, wind, gusts, snow, visibility, rain), ranked by risk. Radar playback and an incident heat layer. |
 | **Real shelters** | Warm places merges four sources, each labelled: FEMA's National Shelter System (official shelters open right now, US-wide, live), OpenStreetMap (permanent shelters worldwide, with phone and website), places responders add (live capacity), and demo listings for Buffalo. |
+| **Host homes** | Neighbours offer a spare room with beds and house rules (children, pets, step-free). Only responders see the offers. A dispatcher asks the best-fitting host, the host accepts or declines, and only then does the guest get the address, directions and a chat with the host. |
 | **Accounts and roles** | Residents, volunteers, responders and dispatchers each see different things, and the server enforces it (see below). |
 | **Storm drill** | One switch simulates a clearly labelled blizzard, so responders can rehearse and the app can be demoed on a calm day. |
 | **Installable PWA** | Add to the home screen. Guides, checklists and SOS keep working offline. |
@@ -47,6 +48,7 @@ The rules live on the server (`lib/visibility.ts` and the API routes), not just 
 | Reporter | The phone that sent the request (a private token) | Their own request in full, chat with the crew, cancel it |
 | Resident | Sign up | The same, across devices |
 | Volunteer | Sign up with skills and location | Nearby non-critical requests; the exact location, name and chat only after taking one; can't take critical calls |
+| Host | A volunteer who offers a spare warm room | Gets asked to take someone in and accepts or declines; the guest sees the address only after they accept; nobody but responders sees the offer |
 | Responder | Sign up with an agency access code and unit | The console with full details, filtered to their service's call types by default; assign themselves, update status, send volunteers |
 | Dispatcher | Agency dispatch code | Everything, plus resetting the demo |
 
@@ -59,6 +61,7 @@ The sign-in page has one-click buttons for each role. To sign in by hand, use an
 - utility3@frostline.demo
 - jo@frostline.demo
 - sam@frostline.demo
+- aisha@frostline.demo (host)
 
 Demo agency codes for sign-up: `BUFFALO-EMS`, `BUFFALO-FIRE`, `BUFFALO-POLICE`, `BUFFALO-UTILITY`, `BUFFALO-ROADS`, `BUFFALO-DISPATCH`.
 

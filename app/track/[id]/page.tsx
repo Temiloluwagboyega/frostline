@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { Check, Copy, MessageSquare, Phone, Send, ShieldCheck, Tent, Truck, UserRound } from "lucide-react";
+import { BedDouble, Check, Copy, MessageSquare, Navigation, Phone, Send, ShieldCheck, Tent, Truck, UserRound } from "lucide-react";
 import { INCIDENT_TYPES, PRIORITY_META, STATUS_FLOW, STATUS_META, VULNERABILITIES } from "@/lib/catalog";
 import { distanceKm, formatKm } from "@/lib/cold";
 import { api, timeAgo, useNow, usePoll } from "@/lib/client";
@@ -60,6 +60,10 @@ function Track() {
           : next.status === "resolved" ? "Your request is marked resolved."
           : "Your request was cancelled.";
         sendAlert({ title: STATUS_META[next.status].resident, body, tag: `fl-${next.id}`, url, urgent: next.status === "on_scene" });
+        return;
+      }
+      if (prev.placement?.status !== next.placement?.status && next.placement?.status === "accepted") {
+        sendAlert({ title: "A warm room is ready for you", body: `${next.placement.hostName} can host you${next.placement.address ? ` at ${next.placement.address}` : ""}. Tap for directions.`, tag: `fl-${next.id}-host`, url, urgent: true });
         return;
       }
       const fresh = next.messages.slice(prev.messages.length).filter((m) => m.from === "responder" || m.from === "volunteer");
@@ -149,6 +153,33 @@ function Track() {
                 </li>
               ))}
             </ol>
+          )}
+
+          {!inc.redacted && inc.placement && (inc.placement.status === "offered" || inc.placement.status === "accepted") && (
+            <Panel className={`p-4 ${inc.placement.status === "accepted" ? "ring-2 ring-thaw" : ""}`}>
+              <p className="flex items-center gap-2 font-bold">
+                <BedDouble className="h-5 w-5 text-glacier" />
+                {inc.placement.status === "accepted" ? `${inc.placement.hostName} has a warm room for you` : "Finding you a warm room nearby"}
+              </p>
+              {inc.placement.status === "offered" ? (
+                <p className="mt-1 text-sm text-slate">A dispatcher has asked a neighbour who offered their home. You&apos;ll be told here as soon as they answer.</p>
+              ) : (
+                <>
+                  {inc.placement.address && <p className="mt-1 text-sm">{inc.placement.address}</p>}
+                  <p className="mt-1 text-sm text-slate">They&apos;re a Frostline volunteer. Message them below to say when you&apos;re coming.</p>
+                  {inc.placement.lat != null && inc.placement.lng != null && (
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${inc.placement.lat},${inc.placement.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white"
+                    >
+                      <Navigation className="h-4 w-4" /> Directions to the room
+                    </a>
+                  )}
+                </>
+              )}
+            </Panel>
           )}
 
           {inc.assignee && (
@@ -341,4 +372,4 @@ function Actions({ incident, refresh }: { incident: Incident; refresh: () => voi
   );
 }
 
-const statusKey = (i: Incident) => `${i.status}|${i.messages.length}`;
+const statusKey = (i: Incident) => `${i.status}|${i.messages.length}|${i.placement?.status ?? ""}`;

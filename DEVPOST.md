@@ -14,6 +14,7 @@ Frostline is one live platform for winter emergencies, connecting residents, vol
 - **Volunteers.** Matched to nearby non-critical jobs by skill and distance. Critical calls never go to volunteers.
 - **Warm places.** Real shelters from FEMA's live National Shelter System and OpenStreetMap, plus warming centres responders open for a storm with live capacity. One tap for directions or to call ahead.
 - **Prepare.** Personalised kits, a frostbite calculator and offline safety guides.
+- **Host homes.** Neighbours offer a spare warm room. Only responders see the offers; a dispatcher asks the best fit, the host says yes or no, and only then does the guest get the address.
 - **Works offline.** If there's no signal, the SOS is saved on the phone and sends itself when the signal returns.
 - **Storm drill.** Simulates a blizzard so responders can rehearse, and so it can be demoed on a calm day.
 - **Roles enforced by the server.** The public never sees names, phone numbers or exact locations.

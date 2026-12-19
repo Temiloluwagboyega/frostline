@@ -70,6 +70,8 @@ export interface Incident {
   reasons: string[];
   status: Status;
   assignee?: Assignee;
+  /** A local host home offered to this person by a dispatcher. */
+  placement?: Placement;
   weather?: WeatherSnapshot;
   timeline: TimelineEntry[];
   messages: Message[];
@@ -132,6 +134,37 @@ export interface Volunteer {
   available: boolean;
   tasksDone: number;
   createdAt: string;
+  /** A warm room this volunteer offers. Only responders, dispatchers and the host ever see it. */
+  host?: HostOffer;
+}
+
+export interface HostOffer {
+  active: boolean;
+  /** Exact address, shared with the guest only after the host accepts. */
+  address: string;
+  beds: number;
+  bedsFree: number;
+  petsOk: boolean;
+  kidsOk: boolean;
+  accessible: boolean;
+  smokeFree: boolean;
+  until: "tonight" | "storm" | "week";
+  note?: string;
+  updatedAt: string;
+}
+
+export interface Placement {
+  volunteerId: string;
+  hostUserId?: string;
+  hostName: string;
+  status: "offered" | "accepted" | "declined" | "ended";
+  offeredBy: string;
+  at: string;
+  /** Filled in only once the host accepts. */
+  address?: string;
+  lat?: number;
+  lng?: number;
+  note?: string;
 }
 
 export type Role = "resident" | "volunteer" | "responder" | "dispatcher";

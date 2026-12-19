@@ -9,6 +9,7 @@ const DEMO: Record<string, string> = {
   utility: "u-utility3",
   volunteer: "u-jo",
   resident: "u-sam",
+  host: "u-aisha",
 };
 
 /** One-click sign-in to the seeded demo accounts, so judges can try every role. */

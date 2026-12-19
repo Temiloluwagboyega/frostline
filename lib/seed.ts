@@ -35,6 +35,12 @@ const weather = { tempC: -14, windChillC: -27, windKph: 38, snowfallCm: 2.4 };
 
 const SEED: SeedIncident[] = [
   {
+    type: "shelter_needed",
+    description: "Pipes burst and the house is flooding and freezing. Me and my daughter (6) need somewhere warm tonight. We have a small dog.",
+    pos: at(-0.008, 0.026), address: "East Side, Sycamore St", people: 2, vulnerable: ["child", "pet"], outdoors: false, hasHeat: false,
+    minutesAgo: 14, status: "reported", name: "Marisol T.",
+  },
+  {
     type: "stranded_vehicle",
     description: "Car slid into the ditch on the I-190 ramp. Two of us inside, engine running, fuel is low.",
     pos: at(0.031, -0.021), address: "I-190 ramp near Niagara St", people: 2, vulnerable: [], outdoors: true, hasHeat: true,
@@ -124,7 +130,7 @@ function buildIncident(s: SeedIncident): Incident {
     outdoors: s.outdoors,
     hasHeat: s.hasHeat,
     name: s.name,
-    volunteerOk: ["no_heat", "supplies", "wellness_check", "power_outage", "flooding", "stranded_vehicle"].includes(s.type),
+    volunteerOk: ["shelter_needed", "no_heat", "supplies", "wellness_check", "power_outage", "flooding", "stranded_vehicle"].includes(s.type),
     priority: t.priority,
     score: t.score,
     reasons: t.reasons,
@@ -175,6 +181,7 @@ const DEMO_USERS: Omit<User, "passwordHash" | "salt" | "createdAt">[] = [
   { id: "u-utility3", email: "utility3@frostline.demo", name: "Utility crew 3", role: "responder", agency: "Regional power utility", unit: "Utility crew 3", service: "Utility" },
   { id: "u-jo", email: "jo@frostline.demo", name: "Jo P.", role: "volunteer" },
   { id: "u-sam", email: "sam@frostline.demo", name: "Sam O.", role: "resident" },
+  { id: "u-aisha", email: "aisha@frostline.demo", name: "Aisha B.", role: "volunteer" },
 ];
 
 const DEMO_ASSIGNEE_USER: Record<string, string> = {
@@ -192,10 +199,16 @@ export function seedDB(): DB {
   const volunteers = VOLUNTEERS.map((v, i) => ({ ...v, id: newId(), createdAt: ago(600 + i * 90) }));
   const jo = volunteers.find((v) => v.name === "Jo P.")!;
   jo.userId = "u-jo";
+  // Two neighbours offering a warm room. Only responders and the host see these.
+  const aisha = volunteers.find((v) => v.name === "Aisha B.")!;
+  aisha.userId = "u-aisha";
+  aisha.host = { active: true, address: "Spare room, Fillmore Ave (demo)", beds: 3, bedsFree: 3, petsOk: true, kidsOk: true, accessible: false, smokeFree: true, until: "storm", note: "Ground floor room, we have a generator.", updatedAt: ago(90) };
+  const tom = volunteers.find((v) => v.name === "Tom H.")!;
+  tom.host = { active: true, address: "Basement suite, Niagara St (demo)", beds: 2, bedsFree: 2, petsOk: false, kidsOk: true, accessible: true, smokeFree: true, until: "tonight", updatedAt: ago(200) };
   const users: User[] = DEMO_USERS.map((u) => ({
     ...u,
     ...demoHash!,
-    volunteerId: u.id === "u-jo" ? jo.id : undefined,
+    volunteerId: u.id === "u-jo" ? jo.id : u.id === "u-aisha" ? aisha.id : undefined,
     createdAt: ago(60 * 24 * 7),
   }));
   return {
