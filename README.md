@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Frostline
 
-## Getting Started
+**One live platform for winter emergencies: residents ask for help, responders triage and dispatch, volunteers pick up the jobs that don't need an ambulance.**
 
-First, run the development server:
+Built for Hackstead: Winterfest, whose theme is Winter Emergency Services.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## The problem
+
+When a blizzard or extreme cold hits, help requests arrive faster than responders can sort them. Information is scattered across weather sites, social media and phone lines. People who need a warm room, a lift or a delivery of insulin end up in the same queue as someone with hypothermia.
+
+## What Frostline does
+
+One request, start to finish:
+
+1. A driver stuck in a drift presses **SOS**. GPS, live wind chill, and who is with them (a child, someone on oxygen) are attached.
+2. Frostline **triages** it from 0 to 100 and **shows every reason**: "Wind chill −31°C: frostbite in under 30 min (+12)". It's rule-based and transparent, with no black box.
+3. It jumps to the top of the **responder console**. A unit takes it and sets an ETA. Simpler jobs are matched to **volunteers** by skill and distance.
+4. The driver **tracks** help arriving live, messages the crew and sees **what to do while they wait**.
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **SOS** | Three quick steps, or one tap to send just your location. Live triage preview. Works with no signal: the request is saved on the phone and sends itself when you reconnect. |
+| **Tracking** | Live status (Reported, Assigned, On the way, On scene, Resolved), ETA countdown, crew chat, nearest warm places, share link for family. |
+| **Responder console** | Dark command-centre view: priority queue, counters, live map, explainable triage, assign and status controls, volunteer suggestions, weather warnings, alert sound. |
+| **Live map** | Help requests, road hazards (black ice, closures, drifts, downed lines), warm places, and real hospitals, fire stations and police from OpenStreetMap. Animated precipitation radar with a playback timeline. Anyone can report or confirm a hazard. |
+| **Warm places** | Warming centres, overnight shelters, charging points and medical posts, with live capacity bars. Staff update occupancy, residents report "full", anyone can add a place. |
+| **Volunteers** | Sign up with your skills (4x4, first aid, spare room, generator…). See nearby non-critical requests ranked by how well you match, take one, and update progress. |
+| **Prepare** | Personalised home, car, medicine, pet and kids kits, a readiness score, a wind-chill and frostbite calculator, offline safety guides, and a printable family plan. |
+| **Weather** | Live conditions and a 5-day forecast. Official US National Weather Service alerts, plus warnings Frostline raises from the forecast everywhere else. |
+| **Storm drill** | One switch simulates a clearly labelled blizzard, so responders can rehearse and the app can be demoed on a calm day. |
+| **Installable PWA** | Add to the home screen. Guides, checklists and SOS keep working offline. |
+
+## How it's built
+
+- **Next.js 16** (App Router), React 19, TypeScript and Tailwind CSS 4. The frontend and the API live in one app.
+- **Leaflet** maps with Esri Canvas basemaps.
+- **Open-Meteo** for the forecast, **US National Weather Service** for official alerts, **RainViewer** for radar, **OpenStreetMap** (Nominatim and Overpass) for place names and emergency services.
+- **Storage:** in memory by default; set the Upstash Redis variables in `.env.example` so all devices share live data.
+- **Offline:** a service worker plus a local queue for SOS requests.
+
+### Code map
+
+```
+app/            pages: / sos track/[id] map warm volunteer prepare console, plus api/*
+components/     Shell, map, sos, console, warm, volunteer, prepare
+lib/triage.ts   the transparent triage rules
+lib/cold.ts     wind chill (Environment Canada / NWS formula) and frostbite bands
+lib/store.ts    memory or Redis persistence
+lib/seed.ts     demo city data (Buffalo, NY)
+public/sw.js    offline support
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm install
+pnpm dev        # http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The demo city is Buffalo, NY, pre-filled with sample requests, hazards and warm places. All of it is demo data. Press **Use my location** to switch to where you are. Turn on **Run storm drill** to see the app under blizzard conditions. Responders can press **Reset demo** in the console.
 
-## Learn More
+## Important
 
-To learn more about Next.js, take a look at the following resources:
+Frostline is a hackathon prototype, not a replacement for emergency services. If someone's life is in danger, call 911 (US and Canada) or 112 (Europe).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Credits
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Map data © OpenStreetMap contributors (ODbL). Tiles © Esri. Weather data from Open-Meteo (CC BY 4.0) and the US National Weather Service. Radar © RainViewer. Icons from Lucide.
