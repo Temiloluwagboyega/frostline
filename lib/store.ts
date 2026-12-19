@@ -46,21 +46,52 @@ async function writeDB(db: DB) {
   else g.__frostlineDB = db;
 }
 
-/** Serialise read-modify-write so concurrent requests on one instance don't clobber each other. */
+const LOCK = "frostline:lock:v1";
+const RELEASE = "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end";
+
+/**
+ * Every server copy shares one Redis lock, so two requests landing on different
+ * copies at the same moment can never overwrite each other (an SOS is never lost).
+ */
+async function withLock<T>(work: () => Promise<T>): Promise<T> {
+  const me = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const deadline = Date.now() + 8000;
+  for (let wait = 25; ; wait = Math.min(wait * 1.6, 250)) {
+    const { result } = await redis(["SET", LOCK, me, "NX", "PX", "5000"]);
+    if (result === "OK") break;
+    if (Date.now() > deadline) throw new Error("The service is busy. Try again in a moment.");
+    await new Promise((r) => setTimeout(r, wait + Math.random() * 25));
+  }
+  try {
+    return await work();
+  } finally {
+    await redis(["EVAL", RELEASE, "1", LOCK, me]).catch(() => undefined);
+  }
+}
+
+/** Serialise read-modify-write: in-process queue, plus a Redis lock across instances. */
 export async function mutate<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
   const prev = g.__frostlineQueue ?? Promise.resolve();
-  const run = prev.catch(() => undefined).then(async () => {
+  const step = async () => {
     const db = structuredClone(await readDB());
     const out = await fn(db);
     await writeDB(db);
     return out;
-  });
+  };
+  const run = prev.catch(() => undefined).then(() => (useRedis ? withLock(step) : step()));
   g.__frostlineQueue = run;
   return run;
 }
 
+/** Next request reference, from the shared data so every server copy agrees. */
+export function nextRefFrom(db: DB) {
+  const max = db.incidents.reduce((m, i) => Math.max(m, Number(i.ref.replace(/\D/g, "")) || 0), 4800);
+  return `FL-${max + 1 + Math.floor(Math.random() * 3)}`;
+}
+
 export async function resetDB() {
   const fresh = seedDB();
-  await writeDB(fresh);
+  if (useRedis) await withLock(() => writeDB(fresh));
+  else await writeDB(fresh);
   return fresh;
 }

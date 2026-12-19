@@ -1,7 +1,7 @@
 import { INCIDENT_TYPES, VULNERABILITIES } from "@/lib/catalog";
 import { bad, body, num, str } from "@/lib/api-utils";
-import { newId, nextRef } from "@/lib/seed";
-import { mutate, readDB } from "@/lib/store";
+import { newId } from "@/lib/seed";
+import { mutate, nextRefFrom, readDB } from "@/lib/store";
 import { triage } from "@/lib/triage";
 import { currentUser } from "@/lib/auth";
 import { forViewer } from "@/lib/visibility";
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
   const incident: Incident = {
     id: newId(),
-    ref: nextRef(),
+    ref: "",
     type,
     description,
     lat,
@@ -69,6 +69,7 @@ export async function POST(req: Request) {
     updatedAt: now,
   };
   await mutate((db) => {
+    incident.ref = nextRefFrom(db);
     db.incidents.unshift(incident);
     db.incidents = db.incidents.slice(0, 300);
   });
