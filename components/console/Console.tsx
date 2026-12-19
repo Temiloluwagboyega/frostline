@@ -9,7 +9,7 @@ import { LiveMap } from "@/components/map";
 import { PRIORITY_META } from "@/lib/catalog";
 import { api, useArea, useLocalState, useNow, usePoll } from "@/lib/client";
 import { isStaffUser, useSession } from "@/lib/session";
-import { SERVICE_TYPES } from "@/lib/catalog";
+import { INCIDENT_TYPES, SERVICE_TYPES } from "@/lib/catalog";
 import { CloudSun, LogOut, ShieldAlert } from "lucide-react";
 import type { PublicUser } from "@/lib/types";
 import { useRadar } from "@/lib/radar";
@@ -18,7 +18,9 @@ import { Alerts } from "./Alerts";
 import { Detail } from "./Detail";
 import { Kpis } from "./Kpis";
 import { Queue, type QueueFilter } from "./Queue";
-import { beep, type Unit } from "./shared";
+import { type Unit } from "./shared";
+import { sendAlert } from "@/lib/notify";
+import { AlertsButton } from "@/components/AlertsButton";
 
 type Tab = "queue" | "map" | "detail";
 
@@ -113,7 +115,18 @@ function ConsoleInner({ user }: { user: PublicUser }) {
     const freshIds = fresh.map((i) => i.id);
     setFlash((prev) => new Set([...prev, ...freshIds]));
     setTimeout(() => setFlash((prev) => new Set([...prev].filter((id) => !freshIds.includes(id)))), 8000);
-    if (soundRef.current && fresh.some((i) => i.priority === "critical" || i.priority === "high")) beep();
+    const urgent = fresh.filter((i) => i.priority === "critical" || i.priority === "high");
+    if (urgent.length) {
+      const top = urgent.sort((a, b) => b.score - a.score)[0];
+      sendAlert({
+        title: `${PRIORITY_META[top.priority].label} request ${top.ref}: score ${top.score}`,
+        body: `${INCIDENT_TYPES[top.type].label}${top.address ? ` at ${top.address}` : ""}`,
+        tag: `fl-console-${top.id}`,
+        url: "/console",
+        urgent: top.priority === "critical",
+        sound: soundRef.current,
+      });
+    }
   }, [inc.data]);
 
   // Arriving from weather ops with ?near=lat,lng: centre the map on that asset.
@@ -199,6 +212,7 @@ function ConsoleInner({ user }: { user: PublicUser }) {
           >
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate" />}
           </button>
+          <AlertsButton what="on urgent calls" dark />
 
           {!isDispatcher ? null : confirmReset ? (
             <span className="flex items-center gap-1.5 text-sm">

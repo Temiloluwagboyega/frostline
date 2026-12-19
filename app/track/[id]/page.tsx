@@ -7,6 +7,8 @@ import { Check, Copy, MessageSquare, Phone, Send, ShieldCheck, Tent, Truck, User
 import { INCIDENT_TYPES, PRIORITY_META, STATUS_FLOW, STATUS_META, VULNERABILITIES } from "@/lib/catalog";
 import { distanceKm, formatKm } from "@/lib/cold";
 import { api, timeAgo, useNow, usePoll } from "@/lib/client";
+import { sendAlert, useOnChange } from "@/lib/notify";
+import { AlertsButton } from "@/components/AlertsButton";
 import { rememberRequest } from "@/lib/offline-queue";
 import { WHILE_YOU_WAIT } from "@/lib/guidance";
 import type { Incident, Shelter } from "@/lib/types";
@@ -40,6 +42,28 @@ function Track() {
   useEffect(() => {
     if (inc && !inc.redacted) rememberRequest(inc.id, inc.ref);
   }, [inc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tell the person in trouble the moment anything changes, even if the phone is in a pocket.
+  useOnChange(
+    inc && !inc.redacted ? inc : undefined,
+    (prev, next) => {
+      const url = `/track/${next.id}`;
+      if (prev.status !== next.status) {
+        const who = next.assignee ? `${next.assignee.name}${next.assignee.unit ? ` (${next.assignee.unit})` : ""}` : "Responders";
+        const body =
+          next.status === "assigned" ? `${who} took your request.`
+          : next.status === "en_route" ? `${who} is on the way${next.assignee?.etaMinutes ? `, about ${next.assignee.etaMinutes} min` : ""}.`
+          : next.status === "on_scene" ? `${who} has arrived. Look for them.`
+          : next.status === "resolved" ? "Your request is marked resolved."
+          : "Your request was cancelled.";
+        sendAlert({ title: STATUS_META[next.status].resident, body, tag: `fl-${next.id}`, url, urgent: next.status === "on_scene" });
+        return;
+      }
+      const fresh = next.messages.slice(prev.messages.length).filter((m) => m.from === "responder" || m.from === "volunteer");
+      if (fresh.length) sendAlert({ title: `Message from ${fresh.at(-1)!.name ?? "your crew"}`, body: fresh.at(-1)!.text, tag: `fl-${next.id}-msg`, url });
+    },
+    statusKey,
+  );
 
   const shelters = useMemo(
     () =>
@@ -99,6 +123,11 @@ function Track() {
               <p className="mt-3 text-2xl font-semibold">
                 About <span className="display text-glacier">{etaLeft} min</span> away
               </p>
+            )}
+            {!closed && !inc.redacted && (
+              <div className="mt-4">
+                <AlertsButton what="when help is on the way" />
+              </div>
             )}
             {inc.status === "reported" && (
               <p className="mt-3 text-lg text-slate">
@@ -308,3 +337,5 @@ function Actions({ incident, refresh }: { incident: Incident; refresh: () => voi
     </div>
   );
 }
+
+const statusKey = (i: Incident) => `${i.status}|${i.messages.length}`;

@@ -5,6 +5,8 @@ import { Check, HeartHandshake, MapPin, MessageSquare, ShieldAlert, Users } from
 import { Panel, PriorityBadge, Spinner, StatusPill } from "@/components/ui";
 import { INCIDENT_TYPES, SKILLS, VULNERABILITIES } from "@/lib/catalog";
 import { api, timeAgo, useNow, usePoll } from "@/lib/client";
+import { sendAlert, useOnChange } from "@/lib/notify";
+import { AlertsButton } from "@/components/AlertsButton";
 import { useSession } from "@/lib/session";
 import Link from "next/link";
 import { distanceKm, formatKm } from "@/lib/cold";
@@ -101,6 +103,25 @@ function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => v
     return { mine, open, critical };
   }, [data, me]);
 
+  // Ping the volunteer when a new request they can help with appears nearby.
+  useOnChange(
+    me.available ? open : undefined,
+    (prev, next) => {
+      const before = new Set(prev.map((o) => o.i.id));
+      const fresh = next.filter((o) => !before.has(o.i.id) && o.km <= 15);
+      // A burst of brand-new ids means the demo was reset, not a flood of requests.
+      if (!fresh.length || fresh.length > 5) return;
+      const top = fresh[0];
+      sendAlert({
+        title: `New request ${top.km < 1 ? "near you" : `${top.km.toFixed(1)} km away`}`,
+        body: `${INCIDENT_TYPES[top.i.type].label}${top.matches.length ? ` — you have ${top.matches.map((m) => SKILLS[m].label.toLowerCase()).join(", ")}` : ""}`,
+        tag: `fl-vol-${top.i.id}`,
+        url: "/volunteer",
+      });
+    },
+    openKey,
+  );
+
   const setAvailable = async (available: boolean) => {
     setToggling(true);
     try {
@@ -129,7 +150,10 @@ function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => v
 
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="wide text-xl font-bold">Requests you can help with</h2>
-          <span className="text-sm text-slate">{open.length} open</span>
+          <span className="flex items-center gap-3 text-sm text-slate">
+            <AlertsButton what="about new requests" />
+            {open.length} open
+          </span>
         </div>
         {critical > 0 && (
           <p className="mt-2 flex items-center gap-2 text-sm text-slate">
@@ -443,3 +467,5 @@ function ActiveTask({
     </Panel>
   );
 }
+
+const openKey = (list: { i: Incident }[]) => list.map((o) => o.i.id).join(",");

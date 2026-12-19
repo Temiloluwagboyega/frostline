@@ -1,5 +1,5 @@
 // Frostline service worker: keeps the app usable when the signal drops.
-const CACHE = "frostline-v1";
+const CACHE = "frostline-v2";
 const SHELL = ["/", "/sos", "/prepare", "/warm", "/offline"];
 
 self.addEventListener("install", (e) => {
@@ -60,4 +60,18 @@ self.addEventListener("fetch", (e) => {
       ),
     );
   }
+});
+
+// Tapping an alert opens (or focuses) the page it is about.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).pathname === url && "focus" in c) return c.focus();
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });
