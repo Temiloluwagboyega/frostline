@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, HeartHandshake, LocateFixed, MapPin, MessageSquare, ShieldAlert, Users } from "lucide-react";
+import { Check, HeartHandshake, MapPin, MessageSquare, ShieldAlert, Users } from "lucide-react";
 import { Panel, PriorityBadge, Spinner, StatusPill } from "@/components/ui";
 import { INCIDENT_TYPES, SKILLS, VULNERABILITIES } from "@/lib/catalog";
-import { api, getPosition, timeAgo, useArea, useLocalState, useNow, usePoll } from "@/lib/client";
+import { api, timeAgo, useNow, usePoll } from "@/lib/client";
+import { useSession } from "@/lib/session";
+import Link from "next/link";
 import { distanceKm, formatKm } from "@/lib/cold";
 import type { Incident, Skill, Volunteer } from "@/lib/types";
 
@@ -19,7 +21,9 @@ const SKILL_REASON: Record<Skill, string> = {
 };
 
 export function VolunteerHub() {
-  const [me, setMe, ready] = useLocalState<Volunteer | null>("fl:volunteer", null);
+  const { user, volunteer: me, loading, setVolunteer, signOut } = useSession();
+  const ready = !loading;
+  const setMe = (v: Volunteer | null) => (v ? setVolunteer(v) : signOut());
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6">
@@ -35,133 +39,40 @@ export function VolunteerHub() {
       ) : me ? (
         <Board me={me} setMe={setMe} />
       ) : (
-        <SignUp onDone={setMe} />
+        <JoinPrompt signedInAs={user?.role ?? null} />
       )}
     </div>
   );
 }
 
-/* ---------------- Sign-up ---------------- */
+/* ---------------- Join ---------------- */
 
-function SignUp({ onDone }: { onDone: (v: Volunteer) => void }) {
-  const { area } = useArea();
-  const [name, setName] = useState("");
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [loc, setLoc] = useState<{ lat: number; lng: number; label: string } | null>(null);
-  const [locBusy, setLocBusy] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const toggle = (s: Skill) => setSkills((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s]));
-
-  const locate = async () => {
-    setLocBusy(true);
-    setErr(null);
-    try {
-      const p = await getPosition();
-      setLoc({ lat: p.lat, lng: p.lng, label: "Your current location" });
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setLocBusy(false);
-    }
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      const { volunteer } = await api<{ volunteer: Volunteer }>("/api/volunteers", "POST", { name, skills, lat: loc?.lat, lng: loc?.lng });
-      onDone(volunteer);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
+function JoinPrompt({ signedInAs }: { signedInAs: string | null }) {
   return (
-    <Panel className="mt-8 max-w-2xl p-5 sm:p-6">
-      <form onSubmit={submit}>
-        <h2 className="wide text-2xl font-bold">Sign up in a minute</h2>
-        <p className="mt-1 text-sm text-slate">We only show your first name to the person you help.</p>
-
-        <label className="mt-5 block text-sm font-semibold">
-          First name
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 w-full rounded-[var(--radius-chip)] border border-frost bg-white px-3 py-2 text-base"
-            placeholder="Sam"
-            autoComplete="given-name"
-          />
-        </label>
-
-        <fieldset className="mt-5">
-          <legend className="text-sm font-semibold">How can you help?</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.keys(SKILLS) as Skill[]).map((s) => {
-              const on = skills.includes(s);
-              return (
-                <button
-                  type="button"
-                  key={s}
-                  aria-pressed={on}
-                  onClick={() => toggle(s)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ${
-                    on ? "bg-ink text-white" : "border border-frost bg-white text-ink hover:border-ink"
-                  }`}
-                >
-                  {on && <Check className="h-4 w-4" />}
-                  {SKILLS[s].label}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <fieldset className="mt-5">
-          <legend className="text-sm font-semibold">Where are you?</legend>
-          <p className="text-xs text-slate">Used to match requests near you. Rounded on the map for others.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={locate}
-              disabled={locBusy}
-              className="inline-flex items-center gap-1.5 rounded-full border border-frost bg-white px-3.5 py-2 text-sm font-semibold hover:border-ink disabled:opacity-60"
-            >
-              {locBusy ? <Spinner className="h-3.5 w-3.5" /> : <LocateFixed className="h-4 w-4" />} Use my location
-            </button>
-            <button
-              type="button"
-              onClick={() => setLoc({ lat: area.lat, lng: area.lng, label: area.label })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-frost bg-white px-3.5 py-2 text-sm font-semibold hover:border-ink"
-            >
-              <MapPin className="h-4 w-4" /> Use {area.label}
-            </button>
-          </div>
-          {loc && (
-            <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-thaw">
-              <Check className="h-4 w-4" /> {loc.label}
-            </p>
-          )}
-        </fieldset>
-
-        {err && <p className="mt-4 text-sm text-rescue-dark">{err}</p>}
-        <button
-          disabled={busy}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-bold text-white disabled:opacity-60"
-        >
-          {busy ? <Spinner /> : <HeartHandshake className="h-5 w-5" />} Start volunteering
-        </button>
-      </form>
-    </Panel>
+    <div className="mt-8 grid gap-8 md:grid-cols-[1fr_1fr]">
+      <Panel className="p-6">
+        <h2 className="display text-3xl">Join as a volunteer</h2>
+        <p className="mt-2 text-slate">
+          Tell us what you can offer, like a 4x4, first aid or a spare warm room. We match you to nearby requests that don&apos;t need an ambulance.
+        </p>
+        {signedInAs && signedInAs !== "volunteer" && (
+          <p className="mt-3 text-sm font-semibold">You&apos;re signed in as a {signedInAs}. Volunteering needs its own account.</p>
+        )}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/signup?role=volunteer" className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 font-bold text-white">
+            <HeartHandshake className="h-4 w-4" /> Create a volunteer account
+          </Link>
+          <Link href="/login?next=/volunteer" className="rounded-full border border-ink px-5 py-2.5 font-bold">Sign in</Link>
+        </div>
+      </Panel>
+      <ul className="space-y-4 text-sm">
+        <li className="flex gap-3"><Check className="mt-0.5 h-4 w-4 shrink-0 text-thaw" />You only see a request&apos;s rough area and details until you take it. Then you get the name, exact spot and a chat.</li>
+        <li className="flex gap-3"><Check className="mt-0.5 h-4 w-4 shrink-0 text-thaw" />Critical calls always go to trained responders, never to volunteers.</li>
+        <li className="flex gap-3"><Check className="mt-0.5 h-4 w-4 shrink-0 text-thaw" />Switch yourself to unavailable any time. Nobody is sent to you.</li>
+      </ul>
+    </div>
   );
 }
-
-/* ---------------- Task board ---------------- */
 
 function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => void }) {
   const { data, loading, error, refresh } = usePoll<{ incidents: Incident[] }>("/api/incidents", 5000);
@@ -280,7 +191,7 @@ function Board({ me, setMe }: { me: Volunteer; setMe: (v: Volunteer | null) => v
             <span className="pb-1 text-sm text-slate">{me.tasksDone === 1 ? "person helped" : "people helped"}</span>
           </div>
           <button onClick={() => setMe(null)} className="mt-4 text-xs font-semibold text-slate underline hover:text-ink">
-            Sign out on this device
+            Sign out
           </button>
         </Panel>
 

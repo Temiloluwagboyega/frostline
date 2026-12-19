@@ -45,9 +45,9 @@ export async function flushQueue(): Promise<Record<string, string>> {
         body: JSON.stringify({ ...item.payload, queuedAt: item.queuedAt }),
       });
       if (!res.ok) throw new Error();
-      const { incident } = await res.json();
+      const { incident, reporterToken } = await res.json();
       sent[item.localId] = incident.id;
-      rememberRequest(incident.id, incident.ref);
+      rememberRequest(incident.id, incident.ref, reporterToken);
     } catch {
       left.push(item);
     }
@@ -60,15 +60,25 @@ export async function flushQueue(): Promise<Record<string, string>> {
 }
 
 /** Requests this device has made, so people can find their way back to tracking. */
-export function rememberRequest(id: string, ref: string) {
+export function rememberRequest(id: string, ref: string, token?: string) {
   try {
-    const list: { id: string; ref: string; at: string }[] = JSON.parse(localStorage.getItem("fl:mine") ?? "[]");
-    if (!list.some((r) => r.id === id)) list.unshift({ id, ref, at: new Date().toISOString() });
+    const list: MyRequest[] = JSON.parse(localStorage.getItem("fl:mine") ?? "[]");
+    const found = list.find((r) => r.id === id);
+    if (found) {
+      if (token) found.token = token;
+    } else list.unshift({ id, ref, token, at: new Date().toISOString() });
     localStorage.setItem("fl:mine", JSON.stringify(list.slice(0, 10)));
   } catch {}
 }
 
-export function myRequests(): { id: string; ref: string; at: string }[] {
+export interface MyRequest { id: string; ref: string; at: string; token?: string }
+
+/** Proves to the server that this device made the request, without needing an account. */
+export function reporterToken(id: string): string | undefined {
+  return myRequests().find((r) => r.id === id || r.ref === id)?.token;
+}
+
+export function myRequests(): MyRequest[] {
   try {
     return JSON.parse(localStorage.getItem("fl:mine") ?? "[]");
   } catch {

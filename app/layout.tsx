@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Archivo } from "next/font/google";
+import { Big_Shoulders, Public_Sans } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AreaProvider } from "@/lib/client";
+import { SessionProvider } from "@/lib/session";
 import { Shell } from "@/components/Shell";
 
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
+// Big Shoulders was drawn for Chicago's civic signage: condensed, sturdy, legible from across a snowy street.
+// Public Sans comes from the US Web Design System: plain, calm, made for public-service text.
+const display = Big_Shoulders({ subsets: ["latin"], axes: ["opsz"], variable: "--font-signage", display: "swap" });
+const sans = Public_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Frostline: winter emergency help", template: "%s · Frostline" },
@@ -25,13 +29,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${archivo.variable} h-full antialiased`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <AreaProvider>
+        <SessionProvider>
+          <AreaProvider>
           <Suspense fallback={null}>
             <Shell>{children}</Shell>
           </Suspense>
         </AreaProvider>
+        </SessionProvider>
       </body>
     </html>
   );

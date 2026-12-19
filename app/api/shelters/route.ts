@@ -3,6 +3,7 @@ import { bad, body, num, str } from "@/lib/api-utils";
 import { newId } from "@/lib/seed";
 import { mutate, readDB } from "@/lib/store";
 import type { Shelter, ShelterKind } from "@/lib/types";
+import { currentUser } from "@/lib/auth";
 
 export async function GET() {
   const db = await readDB();
@@ -10,6 +11,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!(await currentUser())) return bad("Sign in to add a warm place, so others know who listed it.", 401);
   const b = await body(req);
   const kind = str(b.kind) as ShelterKind;
   const name = str(b.name, 80);

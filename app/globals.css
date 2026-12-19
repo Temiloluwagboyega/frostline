@@ -16,7 +16,8 @@
   --color-amber: #f0a92b;
   --color-thaw: #1f9d6e;
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-signage), "Arial Narrow", sans-serif;
 
   --radius-panel: 14px;
   --radius-chip: 6px;
@@ -34,21 +35,16 @@ body {
   background: var(--color-snow);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-feature-settings: "tnum" 1;
 }
 
-/* Expanded, heavy Archivo for display type: reads like stencilled rescue gear. */
+/* Big Shoulders for display type: civic signage, tall numerals for readings. */
 .display {
-  font-variation-settings: "wdth" 125;
+  font-family: var(--font-signage), "Arial Narrow", sans-serif;
+  font-optical-sizing: auto;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-}
-.wide {
-  font-variation-settings: "wdth" 112;
-}
-.narrow {
-  font-variation-settings: "wdth" 88;
+  letter-spacing: 0;
+  line-height: 0.92;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 :focus-visible {

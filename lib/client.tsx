@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DEMO_CENTER } from "./catalog";
 import type { WeatherReport } from "./types";
+import { myRequests, reporterToken } from "./offline-queue";
 
 /* ---------- Area: which place the app is looking at ---------- */
 
@@ -109,7 +110,7 @@ export function usePoll<T>(url: string | null, intervalMs = 5000) {
     const u = urlRef.current;
     if (!u) return;
     try {
-      const res = await fetch(u, { cache: "no-store" });
+      const res = await fetch(u, { cache: "no-store", headers: requestHeaders(u) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
       setData(json);
@@ -145,10 +146,25 @@ export function weatherUrl(lat: number, lng: number, drill: boolean) {
   return `/api/weather?lat=${lat.toFixed(3)}&lng=${lng.toFixed(3)}${drill ? "&drill=1" : ""}`;
 }
 
+/** Attach this device's reporter tokens so people can see and update their own requests. */
+export function requestHeaders(url: string): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  const one = url.match(/^\/api\/incidents\/([^/?]+)/);
+  if (one) {
+    const t = reporterToken(one[1]);
+    return t ? { "x-reporter-token": t } : {};
+  }
+  if (url.startsWith("/api/incidents")) {
+    const all = myRequests().map((r) => r.token).filter(Boolean);
+    return all.length ? { "x-reporter-tokens": all.join(",") } : {};
+  }
+  return {};
+}
+
 export async function api<T = unknown>(url: string, method: string, payload?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...requestHeaders(url) },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));

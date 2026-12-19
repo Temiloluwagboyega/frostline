@@ -3,11 +3,16 @@ import { bad, body, num, str } from "@/lib/api-utils";
 import { newId, nextRef } from "@/lib/seed";
 import { mutate, readDB } from "@/lib/store";
 import { triage } from "@/lib/triage";
+import { currentUser } from "@/lib/auth";
+import { forViewer } from "@/lib/visibility";
 import type { Incident, IncidentType, Vulnerability, WeatherSnapshot } from "@/lib/types";
 
-export async function GET() {
-  const db = await readDB();
-  const incidents = [...db.incidents].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+export async function GET(req: Request) {
+  const [db, user] = await Promise.all([readDB(), currentUser()]);
+  const tokens = (req.headers.get("x-reporter-tokens") ?? "").split(",").filter(Boolean);
+  const incidents = [...db.incidents]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((i) => forViewer(i, user, i.reporterToken && tokens.includes(i.reporterToken) ? i.reporterToken : null));
   return Response.json({ incidents, serverTime: new Date().toISOString() });
 }
 
@@ -33,6 +38,8 @@ export async function POST(req: Request) {
       : undefined;
 
   const t = triage({ type, description, people, vulnerable, outdoors, hasHeat, weather });
+  const user = await currentUser();
+  const reporterToken = newId() + newId() + newId();
   const now = new Date().toISOString();
   const incident: Incident = {
     id: newId(),
@@ -46,7 +53,9 @@ export async function POST(req: Request) {
     vulnerable,
     outdoors,
     hasHeat,
-    name: str(b.name, 60) || undefined,
+    name: str(b.name, 60) || user?.name || undefined,
+    reporterToken,
+    reporterUserId: user?.id,
     phone: str(b.phone, 30) || undefined,
     volunteerOk: b.volunteerOk !== false && INCIDENT_TYPES[type].volunteerFriendly,
     priority: t.priority,
@@ -63,5 +72,6 @@ export async function POST(req: Request) {
     db.incidents.unshift(incident);
     db.incidents = db.incidents.slice(0, 300);
   });
-  return Response.json({ incident }, { status: 201 });
+  // The token is returned once, to the reporter's device only.
+  return Response.json({ incident: { ...incident }, reporterToken }, { status: 201 });
 }

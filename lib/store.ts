@@ -29,7 +29,10 @@ async function redis(cmd: unknown[]) {
 export async function readDB(): Promise<DB> {
   if (useRedis) {
     const { result } = await redis(["GET", KEY]);
-    if (typeof result === "string") return JSON.parse(result) as DB;
+    if (typeof result === "string") {
+      const db = JSON.parse(result) as DB;
+      if (Array.isArray(db.users)) return db;
+    }
     const fresh = seedDB();
     await redis(["SET", KEY, JSON.stringify(fresh)]);
     return fresh;

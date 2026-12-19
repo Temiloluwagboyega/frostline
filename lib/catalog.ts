@@ -1,4 +1,4 @@
-import type { HazardKind, IncidentType, Priority, ShelterKind, Skill, Status, Vulnerability } from "./types";
+import type { HazardKind, IncidentType, Priority, Service, ShelterKind, Skill, Status, Vulnerability } from "./types";
 
 export const INCIDENT_TYPES: Record<
   IncidentType,
@@ -74,3 +74,19 @@ export const SKILLS: Record<Skill, { label: string; helps: IncidentType[] }> = {
 
 /** Buffalo, NY: lake-effect snow capital, used as the demo city. */
 export const DEMO_CENTER = { lat: 42.8864, lng: -78.8784, name: "Buffalo, NY" };
+
+/** Which request types each service is normally sent to. Dispatchers see everything. */
+export const SERVICE_TYPES: Record<Service, IncidentType[]> = {
+  EMS: ["medical_cold", "fall_injury", "co_alarm", "wellness_check", "no_heat", "shelter_needed", "other"],
+  Fire: ["co_alarm", "stranded_vehicle", "flooding", "no_heat", "medical_cold", "road_blocked", "other"],
+  Police: ["stranded_vehicle", "road_blocked", "wellness_check", "shelter_needed", "other"],
+  Utility: ["power_outage", "road_blocked", "no_heat", "co_alarm"],
+  "Public works": ["road_blocked", "flooding", "stranded_vehicle", "supplies"],
+};
+
+export const ROLE_LABEL = {
+  resident: "Resident",
+  volunteer: "Volunteer",
+  responder: "Responder",
+  dispatcher: "Dispatcher",
+} as const;

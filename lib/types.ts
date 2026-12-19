@@ -32,6 +32,7 @@ export interface Message {
 
 export interface Assignee {
   kind: "responder" | "volunteer";
+  userId?: string;
   name: string;
   unit?: string;
   etaMinutes?: number;
@@ -58,6 +59,11 @@ export interface Incident {
   hasHeat: boolean;
   name?: string;
   phone?: string;
+  /** Lets the person who reported it follow and update it without an account. Never sent to other clients. */
+  reporterToken?: string;
+  reporterUserId?: string;
+  /** True when sensitive fields were removed for the viewer. */
+  redacted?: boolean;
   volunteerOk: boolean;
   priority: Priority;
   score: number;
@@ -107,6 +113,7 @@ export type Skill = "four_wheel_drive" | "first_aid" | "snow_clearing" | "spare_
 
 export interface Volunteer {
   id: string;
+  userId?: string;
   name: string;
   skills: Skill[];
   lat: number;
@@ -116,7 +123,28 @@ export interface Volunteer {
   createdAt: string;
 }
 
+export type Role = "resident" | "volunteer" | "responder" | "dispatcher";
+export type Service = "EMS" | "Fire" | "Police" | "Utility" | "Public works";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  /** Responders and dispatchers */
+  agency?: string;
+  unit?: string;
+  service?: Service;
+  volunteerId?: string;
+  passwordHash: string;
+  salt: string;
+  createdAt: string;
+}
+
+export type PublicUser = Omit<User, "passwordHash" | "salt">;
+
 export interface DB {
+  users: User[];
   incidents: Incident[];
   hazards: Hazard[];
   shelters: Shelter[];

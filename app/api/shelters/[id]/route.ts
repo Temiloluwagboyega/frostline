@@ -1,11 +1,18 @@
 import { bad, body, num, str } from "@/lib/api-utils";
 import { mutate } from "@/lib/store";
 import type { ShelterStatus } from "@/lib/types";
+import { currentUser } from "@/lib/auth";
 
 /** { occupancy?: number, delta?: number, status?: "open"|"full"|"closed" } */
 export async function PATCH(req: Request, ctx: RouteContext<"/api/shelters/[id]">) {
   const { id } = await ctx.params;
   const b = await body(req);
+  const user = await currentUser();
+  // Anyone may report a place as full; changing numbers needs staff or a volunteer.
+  const onlyReportingFull = str(b.status) === "full" && b.occupancy === undefined && b.delta === undefined;
+  if (!onlyReportingFull && !(user && user.role !== "resident")) {
+    return bad("Sign in as staff or a volunteer to update capacity. Anyone can report a place as full.", 403);
+  }
   const out = await mutate((db) => {
     const s = db.shelters.find((x) => x.id === id);
     if (!s) return null;

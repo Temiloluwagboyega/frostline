@@ -38,7 +38,7 @@ function Track() {
   const inc = data?.incident;
 
   useEffect(() => {
-    if (inc) rememberRequest(inc.id, inc.ref);
+    if (inc && !inc.redacted) rememberRequest(inc.id, inc.ref);
   }, [inc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shelters = useMemo(
@@ -138,7 +138,13 @@ function Track() {
             <LiveMap center={inc} zoom={14} me={inc} shelters={shelters} />
           </div>
 
-          <Chat incident={inc} onSent={(i) => setData({ incident: i })} />
+          {inc.redacted ? (
+            <Panel className="p-4 text-sm text-slate">
+              You&apos;re viewing a shared link, so names, phone numbers and messages are hidden. Open it on the phone that sent the request to chat with the crew.
+            </Panel>
+          ) : (
+            <Chat incident={inc} onSent={(i) => setData({ incident: i })} />
+          )}
 
           <Panel className="p-4">
             <h2 className="font-bold">Timeline</h2>
@@ -206,7 +212,7 @@ function Track() {
             </Panel>
           )}
 
-          <Actions incident={inc} refresh={refresh} />
+          {!inc.redacted && <Actions incident={inc} refresh={refresh} />}
         </aside>
       </div>
     </div>

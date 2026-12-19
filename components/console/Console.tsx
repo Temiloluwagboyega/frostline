@@ -8,23 +8,72 @@ import { Wordmark } from "@/components/Logo";
 import { LiveMap } from "@/components/map";
 import { PRIORITY_META } from "@/lib/catalog";
 import { api, useArea, useLocalState, useNow, usePoll } from "@/lib/client";
+import { isStaffUser, useSession } from "@/lib/session";
+import { SERVICE_TYPES } from "@/lib/catalog";
+import { CloudSun, LogOut, ShieldAlert } from "lucide-react";
+import type { PublicUser } from "@/lib/types";
 import { useRadar } from "@/lib/radar";
 import type { Hazard, Incident, Shelter, Volunteer } from "@/lib/types";
 import { Alerts } from "./Alerts";
 import { Detail } from "./Detail";
 import { Kpis } from "./Kpis";
 import { Queue, type QueueFilter } from "./Queue";
-import { beep, SERVICES, type Unit } from "./shared";
+import { beep, type Unit } from "./shared";
 
 type Tab = "queue" | "map" | "detail";
 
 export function Console() {
+  const { user, loading } = useSession();
+  if (loading) {
+    return (
+      <div className="console grid h-dvh place-items-center bg-night text-slate">
+        <span className="pulse-dot">Checking your sign-in…</span>
+      </div>
+    );
+  }
+  if (!isStaffUser(user)) return <SignInRequired signedInAs={user} />;
+  return <ConsoleInner user={user!} />;
+}
+
+function SignInRequired({ signedInAs }: { signedInAs: PublicUser | null }) {
+  return (
+    <div className="console grid min-h-dvh place-items-center bg-night px-4 text-white">
+      <div className="max-w-md">
+        <Wordmark dark />
+        <ShieldAlert className="mt-10 h-8 w-8 text-amber" />
+        <h1 className="display mt-3 text-5xl">Responders only</h1>
+        <p className="mt-3 text-ice">
+          The console shows names, phone numbers and exact locations, so it needs a responder or dispatcher account.
+          {signedInAs ? ` You're signed in as ${signedInAs.name}, a ${signedInAs.role}.` : ""}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link href="/login?next=/console" className="rounded-full bg-ice px-5 py-2.5 font-bold text-ink">Sign in as a responder</Link>
+          <Link href="/" className="rounded-full border border-night-line px-5 py-2.5 font-semibold">Back to Frostline</Link>
+        </div>
+        <p className="mt-6 text-sm text-slate">Judging? The sign-in page has one-click demo accounts for a dispatcher, a paramedic and more.</p>
+      </div>
+    </div>
+  );
+}
+
+function ConsoleInner({ user }: { user: PublicUser }) {
   const { area } = useArea();
+  const { signOut } = useSession();
   const inc = usePoll<{ incidents: Incident[] }>("/api/incidents", 4000);
   const hz = usePoll<{ hazards: Hazard[] }>("/api/hazards", 10000);
   const sh = usePoll<{ shelters: Shelter[] }>("/api/shelters", 10000);
   const vo = usePoll<{ volunteers: Volunteer[] }>("/api/volunteers", 10000);
-  const incidents = useMemo(() => inc.data?.incidents ?? [], [inc.data]);
+  const isDispatcher = user.role === "dispatcher";
+  const [scope, setScope] = useState<"service" | "all">(isDispatcher ? "all" : "service");
+  const serviceTypes = user.service ? SERVICE_TYPES[user.service] : null;
+  const allIncidents = useMemo(() => inc.data?.incidents ?? [], [inc.data]);
+  const incidents = useMemo(
+    () =>
+      scope === "service" && serviceTypes
+        ? allIncidents.filter((i) => serviceTypes.includes(i.type) || i.assignee?.userId === user.id)
+        : allIncidents,
+    [allIncidents, scope, serviceTypes, user.id],
+  );
   const hazards = hz.data?.hazards ?? [];
   const shelters = sh.data?.shelters ?? [];
   const volunteers = vo.data?.volunteers ?? [];
@@ -34,7 +83,7 @@ export function Console() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<QueueFilter>("open");
   const [tab, setTab] = useState<Tab>("queue");
-  const [unit, setUnit] = useLocalState<Unit>("fl:unit", { name: "Medic 12", service: "EMS" });
+  const unit: Unit = { name: user.unit ?? user.name, service: user.service ?? "Dispatch" };
   const [sound, setSound] = useLocalState("fl:sound", false);
   const [radarOn, setRadarOn] = useState(false);
   const radar = useRadar(radarOn);
@@ -42,7 +91,6 @@ export function Console() {
   const [flyTo, setFlyTo] = useState<{ lat: number; lng: number; zoom?: number; key: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [editingUnit, setEditingUnit] = useState(false);
 
   // Highlight requests that arrive while the console is open; beep for urgent ones.
   const seen = useRef<Set<string> | null>(null);
@@ -112,49 +160,23 @@ export function Console() {
         </span>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {editingUnit ? (
-            <form
-              className="flex items-center gap-1.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                const name = String(f.get("name") ?? "").trim();
-                if (name) setUnit({ name, service: String(f.get("service")) });
-                setEditingUnit(false);
-              }}
-            >
-              <label className="sr-only" htmlFor="unit-name">
-                Unit name
-              </label>
-              <input
-                id="unit-name"
-                name="name"
-                defaultValue={unit.name}
-                autoFocus
-                className="w-28 rounded-md border border-night-line bg-night px-2 py-1 text-sm text-white"
-              />
-              <label className="sr-only" htmlFor="unit-service">
-                Service
-              </label>
-              <select id="unit-service" name="service" defaultValue={unit.service} className="rounded-md border border-night-line bg-night px-2 py-1 text-sm text-white">
-                {SERVICES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-              <button type="submit" className="rounded-md bg-ice px-2.5 py-1 text-sm font-bold text-ink">
-                Save
-              </button>
-            </form>
-          ) : (
+          <span className="rounded-full border border-night-line px-3 py-1 text-sm">
+            On duty as <b>{unit.name}</b> <span className="text-slate">({isDispatcher ? "Dispatch" : unit.service})</span>
+          </span>
+          {serviceTypes && (
             <button
-              onClick={() => setEditingUnit(true)}
-              className="rounded-full border border-night-line px-3 py-1 text-sm hover:border-ice"
-              title="Change which unit you are"
+              onClick={() => setScope(scope === "service" ? "all" : "service")}
+              aria-pressed={scope === "service"}
+              className="rounded-full border border-night-line px-3 py-1 text-xs font-semibold hover:border-ice"
+              title="Show only the request types your service is normally sent to"
             >
-              On duty as <b>{unit.name}</b> <span className="text-slate">({unit.service})</span>
+              {scope === "service" ? `${unit.service} calls only` : "All calls"}
             </button>
           )}
 
+          <Link href="/console/weather" className="inline-flex items-center gap-1.5 rounded-full border border-night-line px-3 py-1 text-sm hover:border-ice">
+            <CloudSun className="h-3.5 w-3.5" /> Weather ops
+          </Link>
           <DrillToggle dark />
 
           <button
@@ -167,7 +189,7 @@ export function Console() {
             {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate" />}
           </button>
 
-          {confirmReset ? (
+          {!isDispatcher ? null : confirmReset ? (
             <span className="flex items-center gap-1.5 text-sm">
               <span className="text-slate">Restore the demo city?</span>
               <button onClick={reset} disabled={resetting} className="rounded-full bg-amber px-3 py-1 font-bold text-ink disabled:opacity-60">
@@ -189,6 +211,9 @@ export function Console() {
           <Link href="/" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-slate hover:text-white">
             <ArrowLeft className="h-3.5 w-3.5" /> Resident app
           </Link>
+          <button onClick={signOut} className="grid h-8 w-8 place-items-center rounded-full border border-night-line hover:border-ice" aria-label="Sign out" title="Sign out">
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </header>
 

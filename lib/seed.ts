@@ -1,6 +1,7 @@
 import { DEMO_CENTER } from "./catalog";
 import { triage } from "./triage";
-import type { DB, Hazard, Incident, IncidentType, Shelter, Status, Volunteer, Vulnerability } from "./types";
+import { hashPassword } from "./password";
+import type { DB, Hazard, Incident, IncidentType, Shelter, Status, User, Volunteer, Vulnerability } from "./types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const at = (dLat: number, dLng: number) => ({ lat: DEMO_CENTER.lat + dLat, lng: DEMO_CENTER.lng + dLng });
@@ -128,7 +129,8 @@ function buildIncident(s: SeedIncident): Incident {
     score: t.score,
     reasons: t.reasons,
     status: s.status,
-    assignee: s.assignee,
+    assignee: s.assignee ? { ...s.assignee, userId: DEMO_ASSIGNEE_USER[s.assignee.name] } : undefined,
+    reporterToken: newId() + newId(),
     weather,
     timeline,
     messages: [],
@@ -165,12 +167,43 @@ const VOLUNTEERS: Omit<Volunteer, "id" | "createdAt">[] = [
   { name: "Mei L.", skills: ["first_aid", "supplies"], ...at(0.04, 0.03), available: true, tasksDone: 4 },
 ];
 
+/** Demo accounts, one per role, so judges can try every view. Password: frostline-demo */
+const DEMO_USERS: Omit<User, "passwordHash" | "salt" | "createdAt">[] = [
+  { id: "u-dispatch", email: "dispatch@frostline.demo", name: "Rosa (dispatch)", role: "dispatcher", agency: "Erie County dispatch", unit: "Dispatch 1" },
+  { id: "u-medic12", email: "medic12@frostline.demo", name: "Medic 12 crew", role: "responder", agency: "Buffalo EMS", unit: "Medic 12", service: "EMS" },
+  { id: "u-engine4", email: "engine4@frostline.demo", name: "Engine 4 crew", role: "responder", agency: "Buffalo Fire Department", unit: "Engine 4", service: "Fire" },
+  { id: "u-utility3", email: "utility3@frostline.demo", name: "Utility crew 3", role: "responder", agency: "Regional power utility", unit: "Utility crew 3", service: "Utility" },
+  { id: "u-jo", email: "jo@frostline.demo", name: "Jo P.", role: "volunteer" },
+  { id: "u-sam", email: "sam@frostline.demo", name: "Sam O.", role: "resident" },
+];
+
+const DEMO_ASSIGNEE_USER: Record<string, string> = {
+  "Medic 12": "u-medic12",
+  "Engine 4": "u-engine4",
+  "Utility crew 3": "u-utility3",
+  "Jo (4x4, first aid)": "u-jo",
+};
+
+// Hash once per process; scrypt is deliberately slow.
+let demoHash: { salt: string; passwordHash: string } | null = null;
+
 export function seedDB(): DB {
+  demoHash ??= hashPassword("frostline-demo");
+  const volunteers = VOLUNTEERS.map((v, i) => ({ ...v, id: newId(), createdAt: ago(600 + i * 90) }));
+  const jo = volunteers.find((v) => v.name === "Jo P.")!;
+  jo.userId = "u-jo";
+  const users: User[] = DEMO_USERS.map((u) => ({
+    ...u,
+    ...demoHash!,
+    volunteerId: u.id === "u-jo" ? jo.id : undefined,
+    createdAt: ago(60 * 24 * 7),
+  }));
   return {
+    users,
     incidents: SEED.map(buildIncident),
     hazards: HAZARDS.map((h, i) => ({ ...h, id: newId(), createdAt: ago(15 + i * 11) })),
     shelters: SHELTERS.map((s, i) => ({ ...s, id: newId(), updatedAt: ago(3 + i * 4) })),
-    volunteers: VOLUNTEERS.map((v, i) => ({ ...v, id: newId(), createdAt: ago(600 + i * 90) })),
+    volunteers,
     seededAt: new Date().toISOString(),
   };
 }

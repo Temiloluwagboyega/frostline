@@ -160,8 +160,8 @@ export function SosFlow() {
     }
     setSending(true);
     try {
-      const { incident } = await api<{ incident: Incident }>("/api/incidents", "POST", payload);
-      rememberRequest(incident.id, incident.ref);
+      const { incident, reporterToken } = await api<{ incident: Incident; reporterToken: string }>("/api/incidents", "POST", payload);
+      rememberRequest(incident.id, incident.ref, reporterToken);
       router.push(`/track/${incident.id}?new=1`);
     } catch (e) {
       // Network failed mid-send: keep it safe on the phone.
