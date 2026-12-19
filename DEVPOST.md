@@ -12,20 +12,20 @@ Frostline is one live platform for winter emergencies, connecting residents, vol
 - **Responder console.** A night-shift command centre: priority queue, live map, assign, dispatch, and send volunteers.
 - **Weather operations.** Every warm place and hospital is rated hour by hour for ice, cold, wind, snow and visibility, with radar playback.
 - **Volunteers.** Matched to nearby non-critical jobs by skill and distance. Critical calls never go to volunteers.
-- **Warm places.** Live capacity at warming centres and shelters, updated by staff.
+- **Warm places.** Real shelters from FEMA's live National Shelter System and OpenStreetMap, plus warming centres responders open for a storm with live capacity. One tap for directions or to call ahead.
 - **Prepare.** Personalised kits, a frostbite calculator and offline safety guides.
 - **Works offline.** If there's no signal, the SOS is saved on the phone and sends itself when the signal returns.
 - **Storm drill.** Simulates a blizzard so responders can rehearse, and so it can be demoed on a calm day.
 - **Roles enforced by the server.** The public never sees names, phone numbers or exact locations.
 
 ## How we built it
-Next.js 16, React 19, TypeScript and Tailwind CSS 4, deployed on Vercel. Maps use Leaflet with Esri basemaps. Live data comes from Open-Meteo (forecast), the US National Weather Service (official alerts), RainViewer (radar) and OpenStreetMap (place names, hospitals, fire stations). Authentication uses scrypt and signed cookies. A service worker and a local queue keep SOS working offline.
+Next.js 16, React 19, TypeScript and Tailwind CSS 4, deployed on Vercel. Maps use Leaflet with Esri basemaps. Live data comes from the FEMA National Shelter System (open shelters), Open-Meteo (forecast), the US National Weather Service (official alerts), RainViewer (radar) and OpenStreetMap (place names, hospitals, fire stations). Authentication uses scrypt and signed cookies. A service worker and a local queue keep SOS working offline.
 
 ## Tools we used, and what we wrote
 <!-- Edit this honestly before submitting. -->
 - **AI:** Frostline was built with Claude Code (Anthropic's AI coding assistant), directed by me. I chose the problem, the features, the roles and permissions model, and the design direction, and I tested and reviewed the work.
 - **Libraries:** Next.js, React, Tailwind CSS, Leaflet, Lucide icons.
-- **APIs and data:** Open-Meteo, NWS, RainViewer, OpenStreetMap (Nominatim, Overpass), Esri basemap tiles.
+- **APIs and data:** FEMA National Shelter System, Open-Meteo, NWS, RainViewer, OpenStreetMap (Nominatim, Overpass), Esri basemap tiles.
 - **Written for this project during the hackathon:** all application code, including the triage rules, the cold-exposure maths, the permission model, the offline queue and every page.
 
 ## Challenges

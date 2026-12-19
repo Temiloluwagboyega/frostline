@@ -10,12 +10,15 @@ import { myRequests } from "@/lib/offline-queue";
 import type { Hazard, Incident, Shelter, WeatherReport } from "@/lib/types";
 import { Panel, Spinner, StatusPill } from "@/components/ui";
 import { DrillToggle } from "@/components/DrillBar";
+import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
 
 export default function Home() {
   const { area, locating, locError, useMyLocation, useDemo } = useArea();
   const { data: wx, error: wxError } = useWeather(area.lat, area.lng);
   const { data: inc } = usePoll<{ incidents: Incident[] }>("/api/incidents", 8000);
   const { data: sh } = usePoll<{ shelters: Shelter[] }>("/api/shelters", 15000);
+  const live = useLiveShelters(area);
+  const allShelters = useAllShelters(sh?.shelters, live.shelters);
   const { data: hz } = usePoll<{ hazards: Hazard[] }>("/api/hazards", 15000);
   const [mine, setMine] = useState<{ id: string; ref: string }[]>([]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -23,7 +26,7 @@ export default function Home() {
 
   const near = (p: { lat: number; lng: number }) => distanceKm(area, p) <= 15;
   const open = (inc?.incidents ?? []).filter((i) => i.status !== "resolved" && i.status !== "cancelled" && near(i));
-  const shelters = (sh?.shelters ?? [])
+  const shelters = allShelters
     .filter((s) => s.status === "open")
     .map((s) => ({ ...s, km: distanceKm(area, s) }))
     .sort((a, b) => a.km - b.km);
@@ -116,7 +119,7 @@ export default function Home() {
             title={shelters[0] ? shelters[0].name : "Warm places"}
             body={
               shelters[0]
-                ? `Closest open warm place, ${formatKm(shelters[0].km)} away with ${shelters[0].capacity - shelters[0].occupancy} spaces free. ${shelters.length - 1} more open.`
+                ? `Closest open warm place, ${formatKm(shelters[0].km)} away ${shelters[0].capacityKnown === false ? "(call ahead for space)" : `with ${shelters[0].capacity - shelters[0].occupancy} spaces free`}. ${shelters.length - 1} more open.`
                 : "No open warm places listed yet. You can add one."
             }
           />

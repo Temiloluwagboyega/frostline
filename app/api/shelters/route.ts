@@ -11,7 +11,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await currentUser())) return bad("Sign in to add a warm place, so others know who listed it.", 401);
+  const user = await currentUser();
+  if (!user) return bad("Sign in to add a warm place, so others know who listed it.", 401);
   const b = await body(req);
   const kind = str(b.kind) as ShelterKind;
   const name = str(b.name, 80);
@@ -27,6 +28,9 @@ export async function POST(req: Request) {
     amenities: (Array.isArray(b.amenities) ? b.amenities : []).map((a) => str(a, 30)).filter(Boolean).slice(0, 8),
     petsAllowed: Boolean(b.petsAllowed), phone: str(b.phone, 30) || undefined,
     updatedAt: new Date().toISOString(),
+    source: user.role === "responder" || user.role === "dispatcher" ? "agency" : "demo",
+    org: user.agency ?? user.name,
+    capacityKnown: true,
   };
   await mutate((db) => { db.shelters.push(shelter); });
   return Response.json({ shelter }, { status: 201 });

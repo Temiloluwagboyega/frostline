@@ -9,6 +9,7 @@ import { useRadar } from "@/lib/radar";
 import type { Hazard, HazardKind, Incident, Place, Shelter, Volunteer } from "@/lib/types";
 import { LiveMap } from "@/components/map";
 import { PriorityBadge, Spinner, StatusPill } from "@/components/ui";
+import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
 
 type LayerKey = "incidents" | "hazards" | "shelters" | "places" | "volunteers" | "radar";
 
@@ -27,6 +28,8 @@ export default function MapPage() {
   const { data: inc } = usePoll<{ incidents: Incident[] }>("/api/incidents", 5000);
   const { data: hz, refresh: refreshHz } = usePoll<{ hazards: Hazard[] }>("/api/hazards", 10000);
   const { data: sh } = usePoll<{ shelters: Shelter[] }>("/api/shelters", 15000);
+  const live = useLiveShelters(area);
+  const allShelters = useAllShelters(sh?.shelters, live.shelters);
   const { data: vol } = usePoll<{ volunteers: Volunteer[] }>("/api/volunteers", 15000);
   const { data: pl } = usePoll<{ places: Place[] }>(`/api/places?lat=${area.lat.toFixed(2)}&lng=${area.lng.toFixed(2)}`, 0);
 
@@ -93,8 +96,8 @@ export default function MapPage() {
           zoom={12}
           incidents={layers.incidents ? incidents : []}
           hazards={layers.hazards ? hz?.hazards : []}
-          shelters={layers.shelters ? sh?.shelters : []}
-          places={layers.places ? pl?.places : []}
+          shelters={layers.shelters ? allShelters : []}
+          places={layers.places ? (pl?.places ?? []).filter((p) => p.kind !== "shelter") : []}
           volunteers={layers.volunteers ? vol?.volunteers : []}
           radarPath={layers.radar ? current?.path ?? null : null}
           radarHost={radar.host}
@@ -113,7 +116,7 @@ export default function MapPage() {
             <p className="display text-2xl leading-none">{openCount} open</p>
             <p className="mt-1 text-sm text-slate">
               {critical > 0 ? <span className="font-semibold text-rescue-dark">{critical} critical</span> : "None critical"} · {(hz?.hazards ?? []).length} hazards ·{" "}
-              {(sh?.shelters ?? []).filter((s) => s.status === "open").length} warm places open
+              {allShelters.filter((s) => s.status === "open").length} warm places open
             </p>
           </div>
           <div className="pointer-events-auto ml-auto flex gap-2">

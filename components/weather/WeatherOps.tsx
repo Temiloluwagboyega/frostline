@@ -12,6 +12,7 @@ import type { Incident, Place, Shelter } from "@/lib/types";
 import { ASSET_KIND_LABEL, toAssets, type Asset } from "./assets";
 import type { AssetForecast, Level } from "./types";
 import type { WeatherMapProps } from "./WeatherMap";
+import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
 
 const WeatherMap = dynamic<WeatherMapProps>(() => import("./WeatherMap"), {
   ssr: false,
@@ -97,10 +98,12 @@ function useForecasts(assets: Asset[], drill: boolean) {
 export function WeatherOps() {
   const { area, drill } = useArea();
   const { data: sh } = usePoll<{ shelters: Shelter[] }>("/api/shelters", 30000);
+  const liveSh = useLiveShelters(area);
+  const allShelters = useAllShelters(sh?.shelters, liveSh.shelters);
   const { data: pl } = usePoll<{ places: Place[] }>(`/api/places?lat=${area.lat.toFixed(2)}&lng=${area.lng.toFixed(2)}`, 0);
   const { data: inc } = usePoll<{ incidents: Incident[] }>("/api/incidents", 10000);
 
-  const assets = useMemo(() => toAssets(sh?.shelters, pl?.places), [sh, pl]);
+  const assets = useMemo(() => toAssets(allShelters, (pl?.places ?? []).filter((p) => p.kind !== "shelter")), [allShelters, pl]);
   const { forecasts, pending, want } = useForecasts(assets, drill);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);

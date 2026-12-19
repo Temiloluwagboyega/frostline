@@ -202,7 +202,7 @@ export function seedDB(): DB {
     users,
     incidents: SEED.map(buildIncident),
     hazards: HAZARDS.map((h, i) => ({ ...h, id: newId(), createdAt: ago(15 + i * 11) })),
-    shelters: SHELTERS.map((s, i) => ({ ...s, id: newId(), updatedAt: ago(3 + i * 4) })),
+    shelters: SHELTERS.map((s, i) => ({ ...s, id: newId(), updatedAt: ago(3 + i * 4), source: "demo" as const, capacityKnown: true })),
     volunteers,
     seededAt: new Date().toISOString(),
   };

@@ -83,7 +83,7 @@ export function Alerts({ lat, lng, label, shelters }: { lat: number; lng: number
             <li key={s.id} className="text-xs">
               <div className="flex justify-between gap-2">
                 <span className="truncate text-white">{s.name}</span>
-                <span className="shrink-0 text-slate">{s.status === "closed" ? "Closed" : `${s.occupancy}/${s.capacity}`}</span>
+                <span className="shrink-0 text-slate">{s.status === "closed" ? "Closed" : s.capacityKnown === false ? (s.source === "fema" ? "FEMA" : "OSM") : `${s.occupancy}/${s.capacity}`}</span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded bg-night-line">
                 <div className="h-full" style={{ width: `${s.status === "closed" ? 0 : pct}%`, background: color }} />

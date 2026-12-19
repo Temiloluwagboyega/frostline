@@ -21,6 +21,7 @@ import { Queue, type QueueFilter } from "./Queue";
 import { type Unit } from "./shared";
 import { sendAlert } from "@/lib/notify";
 import { AlertsButton } from "@/components/AlertsButton";
+import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
 
 type Tab = "queue" | "map" | "detail";
 
@@ -77,7 +78,8 @@ function ConsoleInner({ user }: { user: PublicUser }) {
     [allIncidents, scope, serviceTypes, user.id],
   );
   const hazards = hz.data?.hazards ?? [];
-  const shelters = sh.data?.shelters ?? [];
+  const live = useLiveShelters(area);
+  const shelters = useAllShelters(sh.data?.shelters, live.shelters);
   const volunteers = vo.data?.volunteers ?? [];
 
   const now = useNow(15_000);

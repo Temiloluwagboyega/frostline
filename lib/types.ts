@@ -107,7 +107,18 @@ export interface Shelter {
   petsAllowed: boolean;
   phone?: string;
   updatedAt: string;
+  /** Where this listing comes from. Missing means demo data. */
+  source?: ShelterSource;
+  /** Who runs it or listed it (an agency, the Red Cross, an OSM operator tag). */
+  org?: string;
+  website?: string;
+  /** False when the source doesn't publish capacity: show "call ahead" instead of a bar. */
+  capacityKnown?: boolean;
+  /** Listings from outside feeds can't be edited in Frostline. */
+  readOnly?: boolean;
 }
+
+export type ShelterSource = "demo" | "agency" | "fema" | "osm";
 
 export type Skill = "four_wheel_drive" | "first_aid" | "snow_clearing" | "spare_room" | "generator" | "supplies" | "translation";
 

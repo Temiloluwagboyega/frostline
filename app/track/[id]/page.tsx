@@ -14,6 +14,7 @@ import { WHILE_YOU_WAIT } from "@/lib/guidance";
 import type { Incident, Shelter } from "@/lib/types";
 import { LiveMap } from "@/components/map";
 import { Panel, PriorityBadge, Spinner } from "@/components/ui";
+import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
 
 export default function TrackPage() {
   return (
@@ -38,6 +39,8 @@ function Track() {
   const { data: sh } = usePoll<{ shelters: Shelter[] }>("/api/shelters", 20000);
   const now = useNow(15000);
   const inc = data?.incident;
+  const live = useLiveShelters(inc ? { lat: inc.lat, lng: inc.lng } : null);
+  const allShelters = useAllShelters(sh?.shelters, live.shelters);
 
   useEffect(() => {
     if (inc && !inc.redacted) rememberRequest(inc.id, inc.ref);
@@ -68,13 +71,13 @@ function Track() {
   const shelters = useMemo(
     () =>
       inc
-        ? (sh?.shelters ?? [])
+        ? allShelters
             .filter((s) => s.status === "open")
             .map((s) => ({ ...s, km: distanceKm(inc, s) }))
             .sort((a, b) => a.km - b.km)
             .slice(0, 3)
         : [],
-    [sh, inc],
+    [allShelters, inc],
   );
 
   if (error && !inc) {
@@ -230,7 +233,7 @@ function Track() {
                   <li key={s.id} className="flex items-center gap-3 py-2.5 text-sm">
                     <span className="flex-1">
                       <span className="block font-semibold">{s.name}</span>
-                      <span className="text-slate">{formatKm(s.km)} · {s.capacity - s.occupancy} spaces free</span>
+                      <span className="text-slate">{formatKm(s.km)} · {s.capacityKnown === false ? "call ahead" : `${s.capacity - s.occupancy} spaces free`}</span>
                     </span>
                     <a target="_blank" rel="noopener" href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} className="font-semibold text-glacier">
                       Directions

@@ -10,7 +10,7 @@ export function Kpis({ incidents, volunteers, shelters }: { incidents: Incident[
   const waits = incidents.map(minutesToAssign).filter((m): m is number => m !== null);
   const avg = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : null;
   const vols = volunteers.filter((v) => v.available).length;
-  const free = shelters.filter((s) => s.status === "open").reduce((n, s) => n + Math.max(0, s.capacity - s.occupancy), 0);
+  const free = shelters.filter((s) => s.status === "open" && s.capacityKnown !== false).reduce((n, s) => n + Math.max(0, s.capacity - s.occupancy), 0);
 
   const items: { label: string; value: string | number; tone?: string; hint: string }[] = [
     { label: "Open requests", value: open.length, hint: "Not yet resolved" },

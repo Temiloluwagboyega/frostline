@@ -32,6 +32,7 @@ One request, start to finish:
 | **Prepare** | Personalised home, car, medicine, pet and kids kits, a readiness score, a wind-chill and frostbite calculator, offline safety guides, and a printable family plan. |
 | **Weather** | Live conditions and a 5-day forecast. Official US National Weather Service alerts, plus warnings Frostline raises from the forecast everywhere else. |
 | **Weather operations** | For responders: every warm place, hospital and fire station rated hour by hour for the next 24 hours (ice accretion, wind chill, wind, gusts, snow, visibility, rain), ranked by risk. Radar playback and an incident heat layer. |
+| **Real shelters** | Warm places merges four sources, each labelled: FEMA's National Shelter System (official shelters open right now, US-wide, live), OpenStreetMap (permanent shelters worldwide, with phone and website), places responders add (live capacity), and demo listings for Buffalo. |
 | **Accounts and roles** | Residents, volunteers, responders and dispatchers each see different things, and the server enforces it (see below). |
 | **Storm drill** | One switch simulates a clearly labelled blizzard, so responders can rehearse and the app can be demoed on a calm day. |
 | **Installable PWA** | Add to the home screen. Guides, checklists and SOS keep working offline. |

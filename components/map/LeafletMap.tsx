@@ -182,11 +182,17 @@ export default function LeafletMap(props: LeafletMapProps) {
       const pct = Math.round((s.occupancy / s.capacity) * 100);
       const color = s.status === "closed" ? "#8aa0b3" : s.status === "full" ? "#f0a92b" : "#1f9d6e";
       const html = `<div class="fl-pin fl-square" style="width:26px;height:26px;background:${color}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></div>`;
+      const capKnown = s.capacityKnown !== false;
+      const srcLabel = { demo: "Demo listing", agency: "Listed by responders", fema: "FEMA live", osm: "OpenStreetMap" }[s.source ?? "demo"];
+      const capHtml = capKnown
+        ? `<div style="margin-top:6px;height:6px;border-radius:6px;background:#e2ecf3;overflow:hidden"><div style="height:100%;width:${pct}%;background:${color}"></div></div>
+        <div style="font-size:12px;margin-top:4px">${s.status === "closed" ? "Closed now" : `${s.capacity - s.occupancy} of ${s.capacity} spaces free`}</div>`
+        : `<div style="font-size:12px;margin-top:6px">Capacity not published. Call ahead.</div>`;
       const mk = L.marker([s.lat, s.lng], { icon: pinIcon(html, 26), zIndexOffset: 300 }).bindPopup(
         `<div style="min-width:190px"><b>${esc(s.name)}</b><div style="color:#6e8194">${SHELTER_KIND[s.kind].label} · ${esc(s.hours)}</div>
-        <div style="margin-top:6px;height:6px;border-radius:6px;background:#e2ecf3;overflow:hidden"><div style="height:100%;width:${pct}%;background:${color}"></div></div>
-        <div style="font-size:12px;margin-top:4px">${s.status === "closed" ? "Closed now" : `${s.capacity - s.occupancy} of ${s.capacity} spaces free`}</div>
-        <div style="display:flex;gap:6px;margin-top:8px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" style="font-weight:700;padding:4px 10px;border-radius:999px;background:#0c1f31;color:#fff;text-decoration:none">Directions</a>${cbs.current.onSelectShelter ? `<button data-open-shelter="${s.id}" style="font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #c9d6e2">Details</button>` : ""}</div></div>`,
+        <div style="font-size:11px;font-weight:700;color:${s.source === "fema" ? "#2b79b8" : s.source === "demo" || !s.source ? "#6e8194" : "#1f9d6e"};margin-top:2px">${srcLabel}${s.org ? `: ${esc(s.org)}` : ""}</div>
+        ${capHtml}
+        <div style="display:flex;gap:6px;margin-top:8px"><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" style="font-weight:700;padding:4px 10px;border-radius:999px;background:#0c1f31;color:#fff;text-decoration:none">Directions</a>${s.phone ? `<a href="tel:${esc(s.phone.replace(/[^+\d]/g, ""))}" style="font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #c9d6e2;color:#0c1f31;text-decoration:none">Call</a>` : ""}${cbs.current.onSelectShelter ? `<button data-open-shelter="${s.id}" style="font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #c9d6e2">Details</button>` : ""}</div></div>`,
       );
       g.addLayer(mk);
     }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronDown, Dog, LocateFixed, MapPinned, Navigation, Plus, Users } from "lucide-react";
+import { BadgeCheck, ChevronDown, Dog, Globe, LocateFixed, MapPinned, Navigation, Phone, Plus, Users } from "lucide-react";
+import { SOURCE_LABEL, useAllShelters, useLiveShelters, type LiveSources } from "@/lib/live-shelters";
 import { LiveMap } from "@/components/map";
 import { Panel, Spinner } from "@/components/ui";
 import { SHELTER_KIND } from "@/lib/catalog";
@@ -34,28 +35,31 @@ export function WarmPlaces() {
   const [adding, setAdding] = useState(false);
   const [pick, setPick] = useState<{ lat: number; lng: number } | null>(null);
   const now = useNow(30_000);
+  const live = useLiveShelters(area);
+  const all = useAllShelters(data?.shelters, live.shelters);
 
   const shelters = useMemo(() => {
-    const list = (data?.shelters ?? []).map((s) => ({ ...s, km: distanceKm(area, s) }));
+    const list = all.map((s) => ({ ...s, km: distanceKm(area, s) }));
     return list
       .filter((s) => {
         if (filter === "all") return true;
         if (filter === "pets") return s.petsAllowed;
-        if (filter === "space") return s.status === "open" && s.occupancy < s.capacity;
+        if (filter === "space") return s.status === "open" && s.capacityKnown !== false && s.occupancy < s.capacity;
         return s.kind === filter;
       })
       .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.km - b.km);
-  }, [data, filter, area]);
+  }, [all, filter, area]);
 
-  const openCount = (data?.shelters ?? []).filter((s) => s.status === "open").length;
-  const freeSpaces = (data?.shelters ?? []).filter((s) => s.status === "open").reduce((n, s) => n + (s.capacity - s.occupancy), 0);
+  const openCount = all.filter((s) => s.status === "open").length;
+  const freeSpaces = all.filter((s) => s.status === "open" && s.capacityKnown !== false).reduce((n, s) => n + Math.max(0, s.capacity - s.occupancy), 0);
+  const realCount = live.shelters.length;
 
   const update = (s: Shelter) =>
     setData((d) => (d ? { shelters: d.shelters.map((x) => (x.id === s.id ? s : x)) } : d));
 
   const selectShelter = (id: string) => {
     setSelected(id);
-    const s = data?.shelters.find((x) => x.id === id);
+    const s = all.find((x) => x.id === id);
     if (s) setFlyTo({ lat: s.lat, lng: s.lng, zoom: 15, key: Date.now() });
     document.getElementById(`shelter-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
@@ -67,8 +71,8 @@ export function WarmPlaces() {
         <LiveMap
           center={area}
           zoom={12}
-          shelters={data?.shelters ?? []}
-          places={(placeData?.places ?? []).filter((p) => p.kind === "hospital" || p.kind === "shelter" || p.kind === "pharmacy")}
+          shelters={all}
+          places={(placeData?.places ?? []).filter((p) => p.kind === "hospital" || p.kind === "pharmacy")}
           me={area.mode === "mine" ? area : null}
           onSelectShelter={selectShelter}
           flyTo={flyTo}
@@ -84,8 +88,8 @@ export function WarmPlaces() {
             "Checking which places are open…"
           ) : (
             <>
-              <b className="text-ink">{openCount} open now</b> with <b className="text-ink">{freeSpaces} free spaces</b>. Staff and
-              volunteers update capacity live.
+              <b className="text-ink">{openCount} open now</b> with at least <b className="text-ink">{freeSpaces} free spaces</b>.
+              {realCount > 0 ? ` ${realCount} of them are real listings from FEMA and OpenStreetMap.` : " Staff and volunteers update capacity live."}
             </>
           )}
         </p>
@@ -159,6 +163,8 @@ export function WarmPlaces() {
           )}
         </Panel>
 
+        <Sources sources={live.sources} loading={live.loading} />
+
         <div className="mt-4 flex flex-col gap-3 rounded-[var(--radius-panel)] bg-ink p-5 text-white sm:flex-row sm:items-center">
           <div className="flex-1">
             <p className="text-lg font-bold">Can&apos;t get there?</p>
@@ -208,6 +214,8 @@ function ShelterRow({
   const [err, setErr] = useState<string | null>(null);
   const [reported, setReported] = useState(false);
   const free = s.capacity - s.occupancy;
+  const capKnown = s.capacityKnown !== false;
+  const src = SOURCE_LABEL[s.source ?? "demo"];
   const pct = Math.min(100, Math.round((s.occupancy / s.capacity) * 100));
   const tone = s.status === "closed" ? "var(--color-slate)" : s.status === "full" ? "var(--color-amber)" : "var(--color-thaw)";
 
@@ -236,6 +244,15 @@ function ShelterRow({
           <p className="text-sm text-slate">
             {SHELTER_KIND[s.kind].label}, {s.hours}
           </p>
+          {s.address && s.address !== "Address not listed" && <p className="text-sm text-slate">{s.address}</p>}
+          <p
+            className={`mt-1 inline-flex items-center gap-1 text-xs font-semibold ${s.source === "fema" ? "text-glacier" : s.source === "demo" || !s.source ? "text-slate" : "text-thaw"}`}
+            title={src.note}
+          >
+            {s.source === "fema" || s.source === "agency" ? <BadgeCheck className="h-3.5 w-3.5" /> : null}
+            {src.label}
+            {s.org ? `: ${s.org}` : ""}
+          </p>
         </div>
         <span className="shrink-0 text-right text-sm font-bold">
           {formatKm(km)}
@@ -243,6 +260,12 @@ function ShelterRow({
         </span>
       </div>
 
+      {!capKnown ? (
+        <p className="mt-3 rounded-[var(--radius-chip)] bg-frost px-3 py-2 text-sm">
+          <b>Capacity not published.</b> {s.phone ? "Call ahead to check there's a bed." : "Check space before you travel."}
+          {s.source === "fema" && s.occupancy > 0 ? ` ${s.occupancy} people staying now.` : ""}
+        </p>
+      ) : (
       <div className="mt-3">
         <div className="h-2 overflow-hidden rounded-full bg-frost" role="img" aria-label={`${s.occupancy} of ${s.capacity} spaces taken`}>
           <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${s.status === "closed" ? 0 : pct}%`, background: tone }} />
@@ -251,9 +274,10 @@ function ShelterRow({
           <span className="font-semibold" style={{ color: s.status === "open" ? "var(--color-thaw)" : s.status === "full" ? "#a86c00" : "var(--color-slate)" }}>
             {s.status === "closed" ? "Closed now" : s.status === "full" ? "Full" : `${free} ${free === 1 ? "space" : "spaces"} free`}
           </span>
-          <span className="text-xs text-slate">Updated {timeAgo(s.updatedAt, now)}</span>
+          <span className="text-xs text-slate">{s.readOnly ? (s.source === "fema" ? "Live from FEMA" : "") : `Updated ${timeAgo(s.updatedAt, now)}`}</span>
         </div>
       </div>
+      )}
 
       {(s.amenities.length > 0 || s.petsAllowed) && (
         <ul className="mt-3 flex flex-wrap gap-1.5 text-xs">
@@ -279,7 +303,17 @@ function ShelterRow({
         >
           <Navigation className="h-3.5 w-3.5" /> Directions
         </a>
-        {s.status === "open" && (
+        {s.phone && (
+          <a href={`tel:${s.phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1.5 rounded-full border border-frost px-3.5 py-1.5 text-sm font-semibold hover:border-ink">
+            <Phone className="h-3.5 w-3.5" /> Call
+          </a>
+        )}
+        {s.website && (
+          <a href={s.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-frost px-3.5 py-1.5 text-sm font-semibold hover:border-ink">
+            <Globe className="h-3.5 w-3.5" /> Website
+          </a>
+        )}
+        {!s.readOnly && s.status === "open" && (
           <button
             disabled={busy || reported}
             onClick={async () => {
@@ -290,16 +324,16 @@ function ShelterRow({
             {reported ? "Thanks, marked full" : "Report it's full"}
           </button>
         )}
-        <button
+        {!s.readOnly && <button
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1.5 text-sm font-semibold text-slate hover:text-ink"
         >
           Update <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
-        </button>
+        </button>}
       </div>
 
-      {open && (
+      {open && !s.readOnly && (
         <div className="mt-3 rounded-[var(--radius-chip)] border border-frost bg-snow p-3">
           <p className="text-xs text-slate">For staff and volunteers on site. Changes show for everyone straight away.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -449,5 +483,37 @@ function AddPlace({
         </Panel>
       )}
     </div>
+  );
+}
+
+function Sources({ sources, loading }: { sources: LiveSources | null; loading: boolean }) {
+  const line = (ok: boolean, text: string) => (
+    <li className="flex items-start gap-2">
+      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ok ? "bg-thaw" : "bg-slate/40"}`} />
+      <span>{text}</span>
+    </li>
+  );
+  return (
+    <details className="mt-4 rounded-[var(--radius-panel)] border border-frost bg-white p-4 text-sm">
+      <summary className="cursor-pointer font-bold">Where these places come from</summary>
+      <ul className="mt-3 space-y-2 text-slate">
+        {loading ? (
+          <li className="flex items-center gap-2"><Spinner className="h-3.5 w-3.5" /> Checking FEMA and OpenStreetMap…</li>
+        ) : (
+          <>
+            {line(sources?.fema === "ok", sources?.fema === "ok"
+              ? "FEMA National Shelter System: official shelters open right now within 150 miles, updated live. Empty when no disaster shelters are open nearby."
+              : "FEMA National Shelter System didn't answer. Try again shortly.")}
+            {line(sources?.osm !== "unavailable", sources?.osm === "ok"
+              ? "OpenStreetMap: permanent emergency shelters within 25 km."
+              : sources?.osm === "snapshot"
+                ? "OpenStreetMap: permanent shelters, from our saved copy (the live servers are busy)."
+                : "OpenStreetMap is busy right now, so permanent shelters may be missing.")}
+          </>
+        )}
+        {line(true, "Listed by responders: warming centres opened for a storm. Staff update their capacity live.")}
+        {line(true, "Demo listings: sample places for the Buffalo demo, so the app has something to show on a calm day.")}
+      </ul>
+    </details>
   );
 }
