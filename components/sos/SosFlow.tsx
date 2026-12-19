@@ -243,7 +243,7 @@ export function SosFlow() {
                 <p className="mt-2 text-slate">{INCIDENT_TYPES[type].label}. These answers decide how fast help is sent.</p>
               </div>
 
-              <Field label="How many people need help?">
+              <Field label="How many people need help?" group>
                 <div className="flex items-center gap-3">
                   <Stepper onClick={() => setPeople(Math.max(0, people - 1))} label="Fewer people"><Minus className="h-5 w-5" /></Stepper>
                   <span className="display w-14 text-center text-4xl" aria-live="polite">{people}</span>
@@ -251,7 +251,7 @@ export function SosFlow() {
                 </div>
               </Field>
 
-              <Field label="Does this include…" hint="Choose all that apply">
+              <Field label="Does this include…" hint="Choose all that apply" group>
                 <div className="flex flex-wrap gap-2">
                   {(Object.keys(VULNERABILITIES) as Vulnerability[]).map((v) => {
                     const Icon = VULN_ICONS[v];
@@ -437,7 +437,21 @@ function EmergencyNumber({ strong = false }: { strong?: boolean }) {
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, children, group = false }: { label: string; hint?: string; children: React.ReactNode; group?: boolean }) {
+  // A set of buttons is a labelled group, not a <label>: a label would hand its
+  // text to the first button and clicking the question would press that button.
+  if (group) {
+    const id = `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
+    return (
+      <div role="group" aria-labelledby={id} className="block">
+        <span id={id} className="mb-2 flex items-baseline gap-2">
+          <span className="font-bold">{label}</span>
+          {hint && <span className="text-sm text-slate">{hint}</span>}
+        </span>
+        {children}
+      </div>
+    );
+  }
   return (
     <label className="block">
       <span className="mb-2 flex items-baseline gap-2">
