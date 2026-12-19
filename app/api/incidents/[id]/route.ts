@@ -93,6 +93,8 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/incidents/[id]
       const v = db.volunteers.find((x) => x.id === str(b.volunteerId));
       if (!v?.host?.active) return { error: "That host isn't offering a room right now.", code: 404 } as const;
       if (v.host.bedsFree < Math.max(1, inc.people)) return { error: `That host has ${v.host.bedsFree} free ${v.host.bedsFree === 1 ? "bed" : "beds"}; this request needs ${inc.people}.`, code: 409 } as const;
+      if (inc.vulnerable.includes("child") && !v.host.kidsOk) return { error: `${v.name} can't host children.`, code: 409 } as const;
+      if (inc.vulnerable.includes("pet") && !v.host.petsOk) return { error: `${v.name} can't take pets.`, code: 409 } as const;
       if (inc.placement && ["offered", "accepted"].includes(inc.placement.status))
         return { error: `Already ${inc.placement.status === "offered" ? "waiting on" : "placed with"} ${inc.placement.hostName}.`, code: 409 } as const;
       inc.placement = { volunteerId: v.id, hostUserId: v.userId, hostName: v.name, status: "offered", offeredBy: actor, at: now, note: str(b.note, 200) || undefined };
