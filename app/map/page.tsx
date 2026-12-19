@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Crosshair, Layers, Pause, Play, Plus, X } from "lucide-react";
-import { HAZARD_META, INCIDENT_TYPES, PRIORITY_META } from "@/lib/catalog";
+import { HAZARD_META, INCIDENT_TYPES } from "@/lib/catalog";
 import { api, timeAgo, useArea, useNow, usePoll } from "@/lib/client";
 import { useRadar } from "@/lib/radar";
 import type { Hazard, HazardKind, Incident, Place, Shelter, Volunteer } from "@/lib/types";
 import { LiveMap } from "@/components/map";
 import { PriorityBadge, Spinner, StatusPill } from "@/components/ui";
 import { useAllShelters, useLiveShelters } from "@/lib/live-shelters";
+import { MapKey } from "@/components/map/MapKey";
 
 type LayerKey = "incidents" | "hazards" | "shelters" | "places" | "volunteers" | "radar";
 
@@ -140,7 +141,7 @@ export default function MapPage() {
         </div>
 
         {showLayers && (
-          <div className="absolute right-3 top-16 z-[1000] w-64 rounded-[var(--radius-panel)] bg-white p-3 shadow-xl">
+          <div className="scroll-thin absolute right-3 top-16 z-[1000] max-h-[calc(100%-6rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-[var(--radius-panel)] bg-white p-3 shadow-xl">
             <p className="mb-2 font-bold">Show on map</p>
             {(Object.keys(LAYER_LABELS) as LayerKey[]).map((k) => (
               <label key={k} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-snow">
@@ -248,17 +249,5 @@ export default function MapPage() {
 }
 
 function Legend() {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {(["critical", "high", "medium", "low"] as const).map((p) => (
-          <span key={p} className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: PRIORITY_META[p].color }} />
-            {PRIORITY_META[p].label}
-          </span>
-        ))}
-      </div>
-      <p>Circles are help requests, with their urgency score. Squares are warm places. Diamonds are road hazards.</p>
-    </div>
-  );
+  return <MapKey compact />;
 }

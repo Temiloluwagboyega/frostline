@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import { HAZARD_META, INCIDENT_TYPES, PRIORITY_META, SHELTER_KIND } from "@/lib/catalog";
 import type { Hazard, Incident, Place, Shelter, Volunteer } from "@/lib/types";
+import { PLACE_STYLE, hazardSign, requestPin, serviceDot, shelterTile, volunteerBadge } from "@/lib/map-markers";
 
 export interface MapLayers {
   incidents?: Incident[];
@@ -34,18 +35,11 @@ export interface LeafletMapProps extends MapLayers {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const PLACE_STYLE: Record<Place["kind"], { color: string; letter: string; label: string }> = {
-  hospital: { color: "#d23b52", letter: "H", label: "Hospital" },
-  fire_station: { color: "#c2410c", letter: "F", label: "Fire station" },
-  police: { color: "#1e40af", letter: "P", label: "Police" },
-  pharmacy: { color: "#0f766e", letter: "Rx", label: "Pharmacy" },
-  fuel: { color: "#57534e", letter: "G", label: "Fuel" },
-  shelter: { color: "#1f9d6e", letter: "S", label: "Shelter" },
-};
-
 function pinIcon(html: string, size: number, cls = "") {
   return L.divIcon({ html, className: cls, iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] });
 }
+
+const STATUS_WORD: Record<string, string> = { reported: "Waiting for help", assigned: "Help assigned", en_route: "Help on the way", on_scene: "Help on scene", resolved: "Resolved" };
 
 export default function LeafletMap(props: LeafletMapProps) {
   const el = useRef<HTMLDivElement>(null);
@@ -55,7 +49,7 @@ export default function LeafletMap(props: LeafletMapProps) {
   const labels = useRef<L.TileLayer | null>(null);
   const radar = useRef<L.TileLayer | null>(null);
   const pickMarker = useRef<L.Marker | null>(null);
-  const meMarker = useRef<L.CircleMarker | null>(null);
+  const meMarker = useRef<L.Marker | null>(null);
   const cbs = useRef(props);
   useEffect(() => {
     cbs.current = props;
@@ -67,6 +61,10 @@ export default function LeafletMap(props: LeafletMapProps) {
     const m = L.map(el.current, { zoomControl: false, attributionControl: true }).setView([props.center.lat, props.center.lng], props.zoom ?? 12);
     L.control.zoom({ position: "bottomright" }).addTo(m);
     m.on("click", (e) => cbs.current.onPick?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    // Shrink reference marks when zoomed out so they don't crowd the requests.
+    const zoomClass = () => m.getContainer().classList.toggle("fl-zoomed-out", m.getZoom() < 13);
+    m.on("zoomend", zoomClass);
+    zoomClass();
     for (const k of ["places", "shelters", "hazards", "volunteers", "incidents"]) groups.current[k] = L.layerGroup().addTo(m);
     m.getContainer().addEventListener("click", (ev) => {
       const t = (ev.target as HTMLElement).closest<HTMLElement>("[data-hz]");
@@ -144,11 +142,17 @@ export default function LeafletMap(props: LeafletMapProps) {
       if (i.status === "cancelled") continue;
       const resolved = i.status === "resolved";
       const color = resolved ? "#8aa0b3" : PRIORITY_META[i.priority].color;
-      const size = i.id === props.selectedId ? 34 : i.priority === "critical" ? 28 : 24;
-      const ring = i.id === props.selectedId ? "outline:3px solid var(--color-ink);outline-offset:2px;" : "";
-      const html = `<div class="fl-pin ${i.priority === "critical" && !resolved ? "critical" : ""}" style="width:${size}px;height:${size}px;background:${color};${ring}">${i.score}</div>`;
-      const mk = L.marker([i.lat, i.lng], { icon: pinIcon(html, size), zIndexOffset: i.priority === "critical" ? 1000 : 500, keyboard: true, title: INCIDENT_TYPES[i.type].short })
-        .bindTooltip(`<b>${esc(INCIDENT_TYPES[i.type].short)}</b> · ${esc(i.ref)}`, { direction: "top", offset: [0, -12] });
+      const pin = requestPin({ type: i.type, color, score: i.score, selected: i.id === props.selectedId, critical: i.priority === "critical", muted: resolved });
+      const mk = L.marker([i.lat, i.lng], {
+        icon: L.divIcon({ html: pin.html, className: "", iconSize: pin.size, iconAnchor: pin.anchor, popupAnchor: [0, -pin.size[1]] }),
+        zIndexOffset: i.id === props.selectedId ? 2000 : i.priority === "critical" ? 1000 : 500,
+        keyboard: true,
+        title: INCIDENT_TYPES[i.type].label,
+        riseOnHover: true,
+      }).bindTooltip(
+        `<b>${esc(INCIDENT_TYPES[i.type].label)}</b><br><span style="color:${color};font-weight:700">${resolved ? "Resolved" : `${PRIORITY_META[i.priority].label} · score ${i.score}`}</span> · ${STATUS_WORD[i.status] ?? ""}`,
+        { direction: "top", offset: [0, -pin.size[1] + 4] },
+      );
       mk.on("click", () => cbs.current.onSelectIncident?.(i.id));
       g.addLayer(mk);
     }
@@ -161,12 +165,12 @@ export default function LeafletMap(props: LeafletMapProps) {
     g.clearLayers();
     for (const h of props.hazards ?? []) {
       const meta = HAZARD_META[h.kind];
-      const html = `<div class="fl-pin fl-diamond" style="width:20px;height:20px;background:${meta.color};border-color:#fff"><span style="font-size:10px">!</span></div>`;
+      const html = hazardSign(h.kind, meta.color);
       const actions = cbs.current.onHazardAction
         ? `<div style="display:flex;gap:6px;margin-top:8px"><button data-hz="${h.id}" data-act="confirm" style="font-weight:700;padding:4px 10px;border-radius:999px;background:#0c1f31;color:#fff">Still there</button><button data-hz="${h.id}" data-act="clear" style="font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #c9d6e2">Cleared</button></div>`
         : "";
       g.addLayer(
-        L.marker([h.lat, h.lng], { icon: pinIcon(html, 22) }).bindPopup(
+        L.marker([h.lat, h.lng], { icon: L.divIcon({ html, className: "", iconSize: [30, 27], iconAnchor: [15, 26], popupAnchor: [0, -24] }), title: meta.label, riseOnHover: true }).bindTooltip(meta.label, { direction: "top", offset: [0, -24] }).bindPopup(
           `<div><b>${meta.label}</b><div style="color:#6e8194">${esc(h.note || "No details")}</div><div style="margin-top:4px;font-size:12px">Confirmed by ${h.confirmations} ${h.confirmations === 1 ? "person" : "people"}</div>${actions}</div>`,
         ),
       );
@@ -181,14 +185,16 @@ export default function LeafletMap(props: LeafletMapProps) {
     for (const s of props.shelters ?? []) {
       const pct = Math.round((s.occupancy / s.capacity) * 100);
       const color = s.status === "closed" ? "#8aa0b3" : s.status === "full" ? "#f0a92b" : "#1f9d6e";
-      const html = `<div class="fl-pin fl-square" style="width:26px;height:26px;background:${color}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></div>`;
+      const tile = shelterTile({ kind: s.kind, color, official: s.source === "fema" || s.source === "agency" });
       const capKnown = s.capacityKnown !== false;
       const srcLabel = { demo: "Demo listing", agency: "Listed by responders", fema: "FEMA live", osm: "OpenStreetMap" }[s.source ?? "demo"];
       const capHtml = capKnown
         ? `<div style="margin-top:6px;height:6px;border-radius:6px;background:#e2ecf3;overflow:hidden"><div style="height:100%;width:${pct}%;background:${color}"></div></div>
         <div style="font-size:12px;margin-top:4px">${s.status === "closed" ? "Closed now" : `${s.capacity - s.occupancy} of ${s.capacity} spaces free`}</div>`
         : `<div style="font-size:12px;margin-top:6px">Capacity not published. Call ahead.</div>`;
-      const mk = L.marker([s.lat, s.lng], { icon: pinIcon(html, 26), zIndexOffset: 300 }).bindPopup(
+      const mk = L.marker([s.lat, s.lng], { icon: pinIcon(tile.html, tile.size), zIndexOffset: 300, title: s.name, riseOnHover: true })
+        .bindTooltip(`<b>${esc(s.name)}</b><br>${SHELTER_KIND[s.kind].label} · ${s.status === "closed" ? "closed" : s.status === "full" ? "full" : capKnown ? `${s.capacity - s.occupancy} spaces free` : "call ahead"}`, { direction: "top", offset: [0, -14] })
+        .bindPopup(
         `<div style="min-width:190px"><b>${esc(s.name)}</b><div style="color:#6e8194">${SHELTER_KIND[s.kind].label} · ${esc(s.hours)}</div>
         <div style="font-size:11px;font-weight:700;color:${s.source === "fema" ? "#2b79b8" : s.source === "demo" || !s.source ? "#6e8194" : "#1f9d6e"};margin-top:2px">${srcLabel}${s.org ? `: ${esc(s.org)}` : ""}</div>
         ${capHtml}
@@ -205,8 +211,12 @@ export default function LeafletMap(props: LeafletMapProps) {
     g.clearLayers();
     for (const p of props.places ?? []) {
       const st = PLACE_STYLE[p.kind];
-      const html = `<div class="fl-pin" style="width:18px;height:18px;background:${st.color};font-size:${st.letter.length > 1 ? 7 : 9}px;border-width:1.5px">${st.letter}</div>`;
-      g.addLayer(L.marker([p.lat, p.lng], { icon: pinIcon(html, 18), zIndexOffset: 0 }).bindTooltip(`${esc(p.name)} · ${st.label}`, { direction: "top" }));
+      g.addLayer(
+        L.marker([p.lat, p.lng], { icon: pinIcon(serviceDot(p.kind), 22), zIndexOffset: 0, title: `${p.name}, ${st.label}`, riseOnHover: true }).bindTooltip(
+          `<b>${esc(p.name)}</b><br>${st.label}`,
+          { direction: "top", offset: [0, -10] },
+        ),
+      );
     }
   }, [props.places]);
 
@@ -217,8 +227,9 @@ export default function LeafletMap(props: LeafletMapProps) {
     g.clearLayers();
     for (const v of props.volunteers ?? []) {
       g.addLayer(
-        L.circleMarker([v.lat, v.lng], { radius: 6, color: "#fff", weight: 2, fillColor: v.available ? "#7c5cff" : "#8aa0b3", fillOpacity: 1 }).bindTooltip(
-          `${esc(v.name)} · volunteer${v.available ? "" : " (busy)"}`,
+        L.marker([v.lat, v.lng], { icon: pinIcon(volunteerBadge(v.available, !!v.host?.active), 22), title: v.name }).bindTooltip(
+          `<b>${esc(v.name)}</b><br>Volunteer${v.host?.active ? `, hosting ${v.host.bedsFree}/${v.host.beds} beds` : ""}${v.available ? "" : " (busy)"}`,
+          { direction: "top", offset: [0, -10] },
         ),
       );
     }
@@ -252,7 +263,7 @@ export default function LeafletMap(props: LeafletMapProps) {
     const m = map.current;
     if (!m) return;
     meMarker.current?.remove();
-    if (props.me) meMarker.current = L.circleMarker([props.me.lat, props.me.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#2b79b8", fillOpacity: 1 }).addTo(m).bindTooltip("You");
+    if (props.me) meMarker.current = L.marker([props.me.lat, props.me.lng], { icon: pinIcon('<div class="fl-me"></div>', 18), zIndexOffset: 1500 }).addTo(m).bindTooltip("You are here");
   }, [props.me?.lat, props.me?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={el} className={props.className ?? "h-full w-full"} />;

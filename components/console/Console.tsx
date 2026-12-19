@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Radar, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
 import { LiveMap } from "@/components/map";
+import { MapKey } from "@/components/map/MapKey";
 import { PRIORITY_META } from "@/lib/catalog";
 import { api, useArea, useLocalState, useNow, usePoll } from "@/lib/client";
 import { isStaffUser, useSession } from "@/lib/session";
@@ -335,19 +336,13 @@ function ConsoleInner({ user }: { user: PublicUser }) {
 }
 
 function Legend() {
-  const dot = (c: string, cls = "rounded-full") => <span className={`inline-block h-2.5 w-2.5 ${cls}`} style={{ background: c }} />;
+  const [open, setOpen] = useState(false);
   return (
-    <div className="absolute bottom-3 left-3 z-[500] rounded-lg bg-night-2/90 px-3 py-2 text-[11px] text-ice shadow-lg backdrop-blur">
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
-        {(["critical", "high", "medium", "low"] as const).map((p) => (
-          <li key={p} className="flex items-center gap-1.5">
-            {dot(PRIORITY_META[p].color)} {PRIORITY_META[p].label}
-          </li>
-        ))}
-        <li className="flex items-center gap-1.5">{dot("#1f9d6e", "rounded-[2px]")} Warm place</li>
-        <li className="flex items-center gap-1.5">{dot("#5fb6e8", "rotate-45 rounded-[1px]")} Road hazard</li>
-        <li className="flex items-center gap-1.5">{dot("#7c5cff")} Volunteer</li>
-      </ul>
+    <div className="absolute bottom-3 left-3 z-[500] max-w-[calc(100%-5rem)] rounded-lg bg-night-2/95 px-3 py-2 text-[11px] text-ice shadow-lg backdrop-blur">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="font-bold text-white">
+        {open ? "Hide map key" : "Map key"}
+      </button>
+      {open && <div className="mt-2 w-[22rem] max-w-full"><MapKey dark compact /></div>}
     </div>
   );
 }
